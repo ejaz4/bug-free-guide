@@ -7,7 +7,8 @@
     "android": "expo run:android",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "ios": "expo run:ios"
+    "ios": "expo run:ios",
+    "mock-api": "node scripts/mock-api.mjs"
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
