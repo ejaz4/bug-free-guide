@@ -177,7 +177,13 @@ export function defaultCard() {
 export async function refreshBalances() {
   const { cards } = cardsStore.get();
   const entries = await Promise.all(
-    cards.map(async (c) => [c.address, await getBalances(c.address).catch(() => null)] as const),
+    cards.map(async (c) => [
+      c.address,
+      await getBalances(c.address).catch((e) => {
+        console.warn("[balances]", c.name, e?.message ?? e, e?.context ? JSON.stringify(e.context) : "");
+        return null;
+      }),
+    ] as const),
   );
   cardsStore.set((s) => {
     const balances = { ...s.balances };

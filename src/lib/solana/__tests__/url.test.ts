@@ -7,7 +7,7 @@ import {
 } from "../url";
 
 const RECIPIENT = "9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj";
-const USDC = "4zMMC9srtvSgNQmYPr2qdMvYVGGvLksXS98SByr8Xn9S";
+const USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 const REFERENCE = "Ae49HXtZFAZiJgF2NEQqw6uhLtRRThKPJUSMHEYUvfj";
 const REFERENCE_2 = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 

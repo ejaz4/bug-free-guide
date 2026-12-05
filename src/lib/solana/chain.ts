@@ -1,166 +1,263 @@
 /**
- * On-chain operations. Everything here is MOCKED so the UI works end to end.
- * TODO(teammate): replace each body with the real Kit implementation in its JSDoc,
- * keeping the signatures; then set MOCK_CHAIN = false.
+ * On-chain operations against Solana devnet (ENV.rpcUrl), built on @solana/kit.
  *
- * Useful packages (npm i): @solana-program/token, @solana-program/memo,
- * @solana-program/system. RPC: createSolanaRpc(ENV.rpcUrl).
+ * Set EXPO_PUBLIC_MOCK_CHAIN=1 to swap in an in-memory mock for offline demos.
+ *
+ * Transactions are sent with sendTransaction and confirmed by polling
+ * getSignatureStatuses (no websocket subscriptions, which keeps React Native happy).
  */
-import { getBase58Decoder } from "@solana/kit";
+import {
+  AccountRole,
+  address,
+  appendTransactionMessageInstructions,
+  createSolanaRpc,
+  createTransactionMessage,
+  getBase58Decoder,
+  getBase64EncodedWireTransaction,
+  getSignatureFromTransaction,
+  lamports,
+  pipe,
+  setTransactionMessageFeePayerSigner,
+  setTransactionMessageLifetimeUsingBlockhash,
+  signTransactionMessageWithSigners,
+  type Address,
+  type Instruction,
+  type Signature as KitSignature,
+} from "@solana/kit";
+import { getAddMemoInstruction } from "@solana-program/memo";
+import { getTransferSolInstruction } from "@solana-program/system";
+import {
+  TOKEN_PROGRAM_ADDRESS,
+  findAssociatedTokenPda,
+  getCreateAssociatedTokenIdempotentInstruction,
+  getTransferCheckedInstruction,
+} from "@solana-program/token";
+import { ENV, USDC_DECIMALS, USDC_MINT } from "@/config";
 import { assetOf } from "./assets";
-import type {
-  Balances,
-  Base58Address,
-  ParsedPaymentUrl,
-  ReferenceLookup,
-  Signature,
-} from "./types";
+import { toBaseUnits } from "./url";
+import { getSigner, MAIN_WALLET_ID } from "./wallet";
+import type { Balances, Base58Address, ParsedPaymentUrl, ReferenceLookup, Signature } from "./types";
 
-/** UI shows a "mock chain" badge while this is true. */
-export const MOCK_CHAIN = true;
+/** True when the in-memory mock is active (EXPO_PUBLIC_MOCK_CHAIN=1). */
+export const MOCK_CHAIN = process.env.EXPO_PUBLIC_MOCK_CHAIN === "1";
 
-// ---------------------------------------------------------------------------
-// Mock state (in memory, per device)
-// ---------------------------------------------------------------------------
-const mock = {
-  /** per-address mock balances, seeded on first sight */
-  balances: new Map<string, Balances>(),
-  /** references this device has paid, so findByReference sees them instantly */
-  paid: new Map<string, { signature: Signature; payer: Base58Address }>(),
-  /** first time each reference was polled, for the auto-pay simulation */
-  firstSeen: new Map<string, number>(),
-};
+/** Which wallet pays. `walletId` loads its signer; `from` is its address. */
+export type PayOptions = { walletId?: string; from?: Base58Address };
 
-function mockBalances(address: string): Balances {
-  let b = mock.balances.get(address);
-  if (!b) {
-    let h = 0;
-    for (const ch of address) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    // deterministic per address, so every reload shows the same demo balances
-    b = { sol: 0.5 + (h % 40) / 10, usdc: 40 + (h % 46000) / 100 };
-    mock.balances.set(address, b);
-  }
-  return b;
-}
-
-/** In mock mode, an unpaid reference flips to "paid" this long after it's first polled. */
-export const MOCK_AUTO_PAY_MS = 8_000;
+const rpc = createSolanaRpc(ENV.rpcUrl);
+const LAMPORTS_PER_SOL = 1_000_000_000;
+/** Enough SOL for a fee plus, if needed, rent for the recipient's USDC account. */
+const MIN_SOL_FOR_USDC_TRANSFER = 0.0025;
+const MIN_SOL_FOR_FEE = 0.00001;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function fakeSignature(): Signature {
-  return getBase58Decoder().decode(crypto.getRandomValues(new Uint8Array(64)));
+// ---------------------------------------------------------------------------
+// Real implementation
+// ---------------------------------------------------------------------------
+
+async function realGetBalances(owner: Base58Address): Promise<Balances> {
+  const [sol, tokens] = await Promise.all([
+    rpc.getBalance(address(owner), { commitment: "confirmed" }).send(),
+    rpc
+      .getTokenAccountsByOwner(address(owner), { mint: address(USDC_MINT) }, { encoding: "jsonParsed", commitment: "confirmed" })
+      .send()
+      .catch((e: any) => {
+        // A missing mint (e.g. a reset devnet) shouldn't hide the SOL balance.
+        console.warn("[balances] USDC lookup failed:", e?.message ?? e);
+        return { value: [] as { account: { data: unknown } }[] };
+      }),
+  ]);
+  let usdc = 0;
+  for (const { account } of tokens.value) {
+    const info = (account.data as any)?.parsed?.info;
+    usdc += Number(info?.tokenAmount?.uiAmountString ?? 0);
+  }
+  return { sol: Number(sol.value) / LAMPORTS_PER_SOL, usdc };
 }
 
-function fakeAddress(): Base58Address {
-  return getBase58Decoder().decode(crypto.getRandomValues(new Uint8Array(32)));
+/** Add the Solana Pay reference as a read-only, non-signer account on the transfer. */
+function withReference<T extends Instruction>(ix: T, reference?: string): T {
+  if (!reference) return ix;
+  return { ...ix, accounts: [...(ix.accounts ?? []), { address: address(reference), role: AccountRole.READONLY }] };
+}
+
+async function confirm(signature: KitSignature, lastValidBlockHeight: bigint) {
+  const started = Date.now();
+  while (Date.now() - started < 60_000) {
+    const { value } = await rpc.getSignatureStatuses([signature]).send();
+    const status = value[0];
+    if (status?.err) throw new Error("The network rejected this payment.");
+    if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") return;
+    const height = await rpc.getBlockHeight({ commitment: "confirmed" }).send();
+    if (height > lastValidBlockHeight) throw new Error("The payment expired before it confirmed. Try again.");
+    await sleep(800);
+  }
+  throw new Error("Still waiting for the network. Check your activity in a moment.");
+}
+
+function friendlySendError(e: any): Error {
+  const text = JSON.stringify(e?.context ?? {}) + " " + String(e?.message ?? e);
+  if (/insufficient funds|0x1\b|custom program error: 0x1/i.test(text)) return new Error("Not enough money on this card.");
+  if (/no record of a prior credit|AccountNotFound|InvalidAccountForFee/i.test(text)) return new Error("This card has no SOL for fees. Get devnet SOL from the card's details.");
+  if (/blockhash not found/i.test(text)) return new Error("The network was busy. Try again.");
+  return new Error(e?.message ? `Payment failed: ${e.message}` : "Payment failed.");
+}
+
+async function realPayUrl(parsed: ParsedPaymentUrl, opts: PayOptions): Promise<{ signature: Signature }> {
+  const asset = assetOf(parsed);
+  if (!asset) throw new Error("Only USDC and SOL requests are supported.");
+  if (!parsed.amount) throw new Error("This request has no amount.");
+
+  const signer = await getSigner(opts.walletId ?? MAIN_WALLET_ID);
+  const recipient = address(parsed.recipient);
+
+  // Friendly checks before we build anything.
+  const balances = await realGetBalances(signer.address);
+  const amount = Number(parsed.amount);
+  if (asset === "SOL" && balances.sol < amount + MIN_SOL_FOR_FEE) throw new Error("Not enough SOL on this card.");
+  if (asset === "USDC" && balances.usdc < amount) throw new Error("Not enough USDC on this card.");
+  if (asset === "USDC" && balances.sol < MIN_SOL_FOR_USDC_TRANSFER) throw new Error("This card needs a little devnet SOL for fees. Add some in Settings.");
+
+  const instructions: Instruction[] = [];
+  if (parsed.memo) instructions.push(getAddMemoInstruction({ memo: parsed.memo }));
+
+  if (asset === "SOL") {
+    const transfer = getTransferSolInstruction({ source: signer, destination: recipient, amount: lamports(toBaseUnits(parsed.amount, 9)) });
+    instructions.push(withReference(transfer, parsed.reference));
+  } else {
+    const mint = address(USDC_MINT);
+    const [source] = await findAssociatedTokenPda({ owner: signer.address, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+    const [destination] = await findAssociatedTokenPda({ owner: recipient, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
+    instructions.push(getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: destination, owner: recipient, mint }));
+    const transfer = getTransferCheckedInstruction({
+      source,
+      mint,
+      destination,
+      authority: signer,
+      amount: toBaseUnits(parsed.amount, USDC_DECIMALS),
+      decimals: USDC_DECIMALS,
+    });
+    instructions.push(withReference(transfer, parsed.reference));
+  }
+
+  const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+  const message = pipe(
+    createTransactionMessage({ version: 0 }),
+    (m) => setTransactionMessageFeePayerSigner(signer, m),
+    (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
+    (m) => appendTransactionMessageInstructions(instructions, m),
+  );
+  const signed = await signTransactionMessageWithSigners(message);
+  const signature = getSignatureFromTransaction(signed);
+
+  try {
+    await rpc
+      .sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: "base64", preflightCommitment: "confirmed" })
+      .send();
+  } catch (e) {
+    throw friendlySendError(e);
+  }
+  await confirm(signature, blockhash.lastValidBlockHeight);
+  return { signature };
+}
+
+async function realFindByReference(reference: Base58Address): Promise<ReferenceLookup> {
+  const sigs = await rpc.getSignaturesForAddress(address(reference), { limit: 1, commitment: "confirmed" }).send();
+  const hit = sigs[0];
+  if (!hit || hit.err) return { status: "pending" };
+  let payer: string | undefined;
+  try {
+    const tx = await rpc
+      .getTransaction(hit.signature, { maxSupportedTransactionVersion: 0, encoding: "json", commitment: "confirmed" })
+      .send();
+    payer = (tx?.transaction.message.accountKeys?.[0] as Address | undefined) ?? undefined;
+  } catch {}
+  return { status: "paid", signature: hit.signature, payer };
+}
+
+async function realRequestAirdrop(owner: Base58Address, sol = 1): Promise<{ signature: Signature }> {
+  let signature: KitSignature;
+  try {
+    signature = await rpc.requestAirdrop(address(owner), lamports(BigInt(Math.round(sol * LAMPORTS_PER_SOL))), { commitment: "confirmed" }).send();
+  } catch (e: any) {
+    const m = String(e?.message);
+    throw new Error(/410/.test(m) ? "Devnet airdrops now come from faucet.solana.com" : /429|rate|limit/i.test(m) ? "The devnet faucet is busy" : "Airdrop failed");
+  }
+  const started = Date.now();
+  while (Date.now() - started < 45_000) {
+    const { value } = await rpc.getSignatureStatuses([signature]).send();
+    if (value[0]?.err) throw new Error("Airdrop failed");
+    if (value[0]?.confirmationStatus === "confirmed" || value[0]?.confirmationStatus === "finalized") return { signature };
+    await sleep(1000);
+  }
+  return { signature };
+}
+
+// ---------------------------------------------------------------------------
+// Mock implementation (EXPO_PUBLIC_MOCK_CHAIN=1)
+// ---------------------------------------------------------------------------
+
+const mock = { balances: new Map<string, Balances>(), paid: new Map<string, { signature: Signature; payer: Base58Address }>(), firstSeen: new Map<string, number>() };
+const fakeSig = () => getBase58Decoder().decode(crypto.getRandomValues(new Uint8Array(64)));
+const fakeAddr = () => getBase58Decoder().decode(crypto.getRandomValues(new Uint8Array(32)));
+function mockBalances(a: string): Balances {
+  let b = mock.balances.get(a);
+  if (!b) {
+    let h = 0;
+    for (const ch of a) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    b = { sol: 0.5 + (h % 40) / 10, usdc: 40 + (h % 46000) / 100 };
+    mock.balances.set(a, b);
+  }
+  return b;
 }
 
 // ---------------------------------------------------------------------------
 // API
 // ---------------------------------------------------------------------------
 
-/**
- * SOL and devnet-USDC balances for `address`.
- *
- * Real implementation:
- *  - sol:  rpc.getBalance(address).send() -> lamports / 1e9
- *  - usdc: rpc.getTokenAccountsByOwner(address, { mint: USDC_MINT }, { encoding: "jsonParsed" })
- *          and sum `account.data.parsed.info.tokenAmount.uiAmount` (0 if none).
- */
-export async function getBalances(address: Base58Address): Promise<Balances> {
+/** SOL and devnet-USDC balances for `owner` (floats, display only). */
+export async function getBalances(owner: Base58Address): Promise<Balances> {
+  if (!MOCK_CHAIN) return realGetBalances(owner);
   await sleep(300);
-  return { ...mockBalances(address) };
+  return { ...mockBalances(owner) };
 }
 
-/** Which wallet pays. `from` is its address; `walletId` lets the real impl load its signer. */
-export type PayOptions = { walletId?: string; from?: Base58Address };
-
 /**
- * Pay a parsed Solana Pay URL from this device's wallet. Resolves once confirmed.
- * Asset = assetOf(parsed): "USDC" (spl-token = USDC mint) or "SOL" (no spl-token).
- *
- * Real implementation, SOL:
- *  - getTransferSolInstruction({ source: signer, destination: parsed.recipient,
- *      amount: lamports(toBaseUnits(parsed.amount, 9)) }) from @solana-program/system,
- *    append the reference as a READONLY account, plus the memo instruction; then steps 4-5 below.
- *
- * Real implementation, USDC (6 decimals):
- *  1. signer = await getSigner(opts.walletId)   // the selected card's wallet
- *  2. source ATA = findAssociatedTokenPda({ owner: signer.address, mint, tokenProgram })
- *     dest ATA   = findAssociatedTokenPda({ owner: parsed.recipient, mint, tokenProgram })
- *  3. instructions:
- *     - getCreateAssociatedTokenIdempotentInstruction for dest ATA (recipient may be new)
- *     - getAddMemoInstruction({ memo: parsed.memo }) if memo
- *     - getTransferCheckedInstruction({ source, mint, destination, authority: signer,
- *         amount: toBaseUnits(parsed.amount, 6), decimals: 6 })
- *       then append { address: parsed.reference, role: AccountRole.READONLY } to its accounts
- *  4. pipe(createTransactionMessage({ version: 0 }), setFeePayerSigner, setLifetimeUsingBlockhash,
- *     appendInstructions) -> signTransactionMessageWithSigners -> sendAndConfirmTransactionFactory
- *  5. return { signature: getSignatureFromTransaction(tx) }
- * Throw a readable Error on insufficient funds / missing ATA / RPC failure.
+ * Pay a parsed Solana Pay URL from the selected card's wallet; resolves once confirmed.
+ * SOL: system transfer. USDC: idempotent create of the recipient's token account, then
+ * transferChecked. The reference rides on the transfer as a read-only key; the memo
+ * (order id) goes in an SPL Memo instruction before it.
  */
 export async function payUrl(parsed: ParsedPaymentUrl, opts: PayOptions = {}): Promise<{ signature: Signature }> {
+  if (!MOCK_CHAIN) return realPayUrl(parsed, opts);
   await sleep(1_200);
   const amount = Number(parsed.amount ?? 0);
-  const asset = assetOf(parsed);
-  if (!asset) throw new Error("Unsupported token");
   const b = mockBalances(opts.from ?? "default");
-  if (asset === "USDC") {
-    if (amount > b.usdc) throw new Error("Not enough USDC on this card");
-    b.usdc = Math.round((b.usdc - amount) * 1e6) / 1e6;
-  } else if (amount + 0.000005 > b.sol) {
-    throw new Error("Not enough SOL on this card");
-  } else {
-    b.sol -= amount;
-  }
-  b.sol = Math.round((b.sol - 0.000005) * 1e9) / 1e9;
-  // credit the recipient too, so a second local card sees it arrive
-  const r = mockBalances(parsed.recipient);
-  if (asset === "USDC") r.usdc = Math.round((r.usdc + amount) * 1e6) / 1e6;
-  else r.sol += amount;
-  const signature = fakeSignature();
-  if (parsed.reference) mock.paid.set(parsed.reference, { signature, payer: fakeAddress() });
+  if (assetOf(parsed) === "SOL") b.sol -= amount;
+  else b.usdc = Math.round((b.usdc - amount) * 1e6) / 1e6;
+  const signature = fakeSig();
+  if (parsed.reference) mock.paid.set(parsed.reference, { signature, payer: fakeAddr() });
   return { signature };
 }
 
-/**
- * Has a payment carrying `reference` landed?
- *
- * Real implementation:
- *  - sigs = await rpc.getSignaturesForAddress(reference, { limit: 1 }).send()
- *  - none -> { status: "pending" }
- *  - else  -> fetch the tx (rpc.getTransaction(sig, { maxSupportedTransactionVersion: 0,
- *     encoding: "jsonParsed" })), check it's confirmed and err == null, optionally validate
- *     the USDC transfer amount/recipient, payer = accountKeys[0]
- *     -> { status: "paid", signature, payer }
- */
+/** Has a payment carrying `reference` landed? Returns the signature and payer when it has. */
 export async function findByReference(reference: Base58Address): Promise<ReferenceLookup> {
+  if (!MOCK_CHAIN) return realFindByReference(reference);
   const local = mock.paid.get(reference);
   if (local) return { status: "paid", ...local };
-
   const first = mock.firstSeen.get(reference) ?? Date.now();
   mock.firstSeen.set(reference, first);
-  if (Date.now() - first < MOCK_AUTO_PAY_MS) return { status: "pending" };
-
-  const hit = { signature: fakeSignature(), payer: fakeAddress() };
+  if (Date.now() - first < 8_000) return { status: "pending" };
+  const hit = { signature: fakeSig(), payer: fakeAddr() };
   mock.paid.set(reference, hit);
   return { status: "paid", ...hit };
 }
 
-/**
- * Request devnet SOL for gas.
- *
- * Real implementation: rpc.requestAirdrop(address, lamports(BigInt(sol * 1e9))).send(),
- * then poll getSignatureStatuses until confirmed. The public faucet is rate-limited;
- * on failure, tell the user to use https://faucet.solana.com.
- * Devnet USDC: https://faucet.circle.com (Solana Devnet).
- */
-export async function requestAirdrop(
-  address: Base58Address,
-  sol = 1,
-): Promise<{ signature: Signature }> {
+/** Request devnet SOL for fees. The public faucet is rate-limited; fall back to faucet.solana.com. */
+export async function requestAirdrop(owner: Base58Address, sol = 1): Promise<{ signature: Signature }> {
+  if (!MOCK_CHAIN) return realRequestAirdrop(owner, sol);
   await sleep(800);
-  mockBalances(address).sol += sol;
-  return { signature: fakeSignature() };
+  mockBalances(owner).sol += sol;
+  return { signature: fakeSig() };
 }

@@ -18,7 +18,7 @@ import { createServer } from "node:http";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const WALLET = process.env.MERCHANT_WALLET ?? "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
-const USDC = "4zMMC9srtvSgNQmYPr2qdMvYVGGvLksXS98SByr8Xn9S";
+const USDC = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 const AUTO_PAY_MS = Number(process.env.AUTO_PAY_MS ?? 8000);
 const EXPIRE_MS = 120_000;
 

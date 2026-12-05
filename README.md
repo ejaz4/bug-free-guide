@@ -41,7 +41,7 @@ Merchant sales go to the default card.
   ```
   solana:<recipient>?amount=<x>&spl-token=<USDC mint>&reference=<pubkey>&label=<name>&message=<desc>&memo=<orderId>
   ```
-  Payments are in **USDC** (6 decimals; devnet mint `4zMMC9srtvSgNQmYPr2qdMvYVGGvLksXS98SByr8Xn9S`)
+  Payments are in **USDC** (6 decimals; devnet mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`)
   or **SOL** (a request without `spl-token` is a native SOL payment). Person-to-person requests
   can use either; merchant bills from the API are in USDC.
 - **NFC**: the receiving phone uses Host Card Emulation (`react-native-hce`) to act as an NFC Forum
@@ -63,7 +63,8 @@ Merchant sales go to the default card.
 | Home, Settings | Done (dark "Title Wall" design, chosen with Impeccable) |
 | Pay (NFC + QR, swipe to pay), Receive (NFC + QR) | Done, USDC and SOL |
 | Merchant terminal (polls the merchant API, NFC + QR, manual fallback) | Done; mock API until the real one lands |
-| On-chain balances / transfer / confirmation | Mocked in `src/lib/solana/chain.ts` (the real recipe is in the JSDoc) |
+| On-chain balances / transfer / confirmation | Real, on devnet (`src/lib/solana/chain.ts`). `EXPO_PUBLIC_MOCK_CHAIN=1` swaps in an offline mock |
+| Funding test cards | Card details → Get devnet SOL (faucet.solana.com) / Get devnet USDC (faucet.circle.com) |
 | Round-up into wrapped stocks | Planned |
 
 Out of scope for now: seed phrases and backup, multiple accounts, iOS, mainnet.

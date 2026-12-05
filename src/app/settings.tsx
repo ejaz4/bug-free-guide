@@ -2,10 +2,11 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import { CardArt } from "@/components/CardArt";
 import { Button, Field, Label, RowHeading, Screen, Status, colors, fonts, radius } from "@/components/ui";
-import { ENV } from "@/config";
+import * as Clipboard from "expo-clipboard";
+import { ENV, SOL_FAUCET_URL } from "@/config";
 import { formatUsdc } from "@/lib/format";
 import { MOCK_CHAIN, requestAirdrop } from "@/lib/solana";
 import { defaultCard, refreshBalances, resetSettings, updateSettings, useCards, useSettings } from "@/lib/store";
@@ -38,7 +39,10 @@ export default function Settings() {
       await refreshBalances();
       setAirdrop({ busy: false, msg: `1 devnet SOL added to ${card.name}.` });
     } catch (e: any) {
-      setAirdrop({ busy: false, error: true, msg: `${e?.message ?? "Airdrop failed"}. Try faucet.solana.com.` });
+      // Public devnet no longer airdrops over RPC: hand off to the web faucet.
+      await Clipboard.setStringAsync(card.address);
+      setAirdrop({ busy: false, error: true, msg: `${e?.message ?? "Airdrop failed"}. ${card.name}'s address is copied: paste it into the faucet.` });
+      Linking.openURL(SOL_FAUCET_URL);
     }
   };
 

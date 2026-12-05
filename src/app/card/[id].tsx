@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ContactlessMark } from "@/components/ContactlessMark";
 import { CardFace } from "@/components/WallCard";
 import { colors, fonts, radius } from "@/components/ui";
-import { explorerAddressUrl } from "@/config";
+import { SOL_FAUCET_URL, USDC_FAUCET_URL, explorerAddressUrl } from "@/config";
 import { formatSol, formatUsdc } from "@/lib/format";
 import { renameCard, selectCard, setDefaultCard, useCards } from "@/lib/store";
 
@@ -109,6 +109,25 @@ export default function CardDetail() {
       ) : null}
       <Row icon={copied ? "checkmark" : "copy-outline"} label={copied ? "Address copied" : "Copy address"} onPress={copy} />
       <Row icon="open-outline" label="View on Solana Explorer" onPress={() => Linking.openURL(explorerAddressUrl(card.address))} />
+      <Row
+        icon="water-outline"
+        label="Get devnet SOL (for fees)"
+        onPress={async () => {
+          await Clipboard.setStringAsync(card.address);
+          Linking.openURL(SOL_FAUCET_URL);
+        }}
+      />
+      <Row
+        icon="cash-outline"
+        label="Get devnet USDC"
+        onPress={async () => {
+          await Clipboard.setStringAsync(card.address);
+          Linking.openURL(USDC_FAUCET_URL);
+        }}
+      />
+      <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, marginTop: 2 }}>
+        These copy this card's address; paste it into the faucet (choose Solana Devnet).
+      </Text>
 
       <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 16 }} />
       <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, lineHeight: 19 }}>
