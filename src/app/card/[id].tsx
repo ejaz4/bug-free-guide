@@ -11,14 +11,15 @@ import { ContactlessMark } from "@/components/ContactlessMark";
 import { CardFace } from "@/components/WallCard";
 import { colors, fonts, radius } from "@/components/ui";
 import { SOL_FAUCET_URL, USDC_FAUCET_URL, explorerAddressUrl } from "@/config";
-import { formatSol, formatUsdc } from "@/lib/format";
-import { renameCard, selectCard, setDefaultCard, useCards } from "@/lib/store";
+import { formatSol, formatUsd, formatUsdc } from "@/lib/format";
+import { renameCard, selectCard, setDefaultCard, totalUsd, useCards, usePrices } from "@/lib/store";
 
 export default function CardDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { cards, defaultId, balances } = useCards();
+  const { solUsd } = usePrices();
   const card = cards.find((c) => c.id === id);
   const [name, setName] = useState(card?.name ?? "");
   const [renaming, setRenaming] = useState(false);
@@ -52,7 +53,7 @@ export default function CardDetail() {
         {card.name} •••• {card.address.slice(-4)}
       </Text>
       <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 15, marginTop: 4 }}>
-        {b ? `£${formatUsdc(b.usdc)} · ${formatSol(b.sol)} SOL for fees` : "…"}
+        {b ? `${formatUsd(totalUsd(b, solUsd) ?? 0)} · ${formatSol(b.sol)} SOL${b.usdc ? ` · ${formatUsdc(b.usdc)} USDC` : ""}` : "…"}
       </Text>
 
       <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 16 }} />

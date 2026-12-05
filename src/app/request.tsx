@@ -3,14 +3,14 @@
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { AmountInput } from "@/components/AmountInput";
+import { AmountInput, TokenChips } from "@/components/AmountInput";
 import { CardPicker } from "@/components/CardPicker";
 import { NfcPulse } from "@/components/NfcPulse";
 import { PaidCelebration } from "@/components/PaidCelebration";
 import { Button, Field, Screen, Status, colors, fonts, radius } from "@/components/ui";
-import { formatMoney, normaliseAmount, shortAddress } from "@/lib/format";
+import { formatHeadline, formatMoney, formatUsd, normaliseAmount, shortAddress, toAmountString, usdValue } from "@/lib/format";
 import { startBroadcast, stopBroadcast } from "@/lib/hce";
 import {
   ASSET_DECIMALS,
@@ -18,32 +18,46 @@ import {
   findByReference,
   newReference,
   splTokenFor,
-  type Asset,
 } from "@/lib/solana";
-import { addActivity, refreshBalances, selectedCard, useSettings, type CardMeta } from "@/lib/store";
+import { addActivity, refreshBalances, refreshPrices, selectedCard, usePrices, useSettings, type CardMeta } from "@/lib/store";
 import { usePoll } from "@/lib/usePoll";
 
-type Live = { url: string; amount: string; asset: Asset; reference: string; tapped: boolean; nfcError?: string; card: CardMeta };
+type Token = "SOL" | "USDC";
+type Live = { url: string; amount: string; asset: Token; reference: string; tapped: boolean; nfcError?: string; card: CardMeta };
 type Phase =
   | { name: "form"; error?: string }
   | ({ name: "live" } & Live)
-  | { name: "paid"; amount: string; asset: Asset; payer?: string; card: CardMeta };
+  | { name: "paid"; amount: string; asset: Token; payer?: string; card: CardMeta };
 
 export default function Request() {
   const router = useRouter();
   const { displayName } = useSettings();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [asset, setAsset] = useState<Asset>("USDC");
+  const [asset, setAsset] = useState<Token>("SOL");
+  const { solUsd } = usePrices();
+  // Amounts are typed in dollars whenever we can price the token; otherwise in the token itself.
+  const inUsd = asset === "USDC" || !!solUsd;
   const [phase, setPhase] = useState<Phase>({ name: "form" });
   const [showQr, setShowQr] = useState(false);
   const liveRef = useRef<Live | null>(null);
 
-  useEffect(() => () => void stopBroadcast(), []);
+  useEffect(() => {
+    refreshPrices();
+    return () => void stopBroadcast();
+  }, []);
+
+  /** The on-chain amount (token units) for what was typed. */
+  const tokenAmount = (): string | null => {
+    if (asset === "USDC") return normaliseAmount(amount, ASSET_DECIMALS.USDC);
+    if (!solUsd) return normaliseAmount(amount, ASSET_DECIMALS.SOL);
+    const usd = Number(normaliseAmount(amount, 2) ?? NaN);
+    return toAmountString(usd / solUsd, 6);
+  };
 
   const start = async () => {
-    const amt = normaliseAmount(amount, ASSET_DECIMALS[asset]);
-    if (!amt) return setPhase({ name: "form", error: `Enter an amount, up to ${ASSET_DECIMALS[asset]} decimals.` });
+    const amt = tokenAmount();
+    if (!amt) return setPhase({ name: "form", error: "Enter an amount." });
 
     const card = selectedCard();
     if (!card) return setPhase({ name: "form", error: "Add a card first." });
@@ -102,14 +116,15 @@ export default function Request() {
     phase.name === "live",
   );
 
-  const valid = normaliseAmount(amount, ASSET_DECIMALS[asset]);
+  const valid = tokenAmount();
+  const typedUsd = inUsd ? Number(normaliseAmount(amount, asset === "USDC" ? 6 : 2) ?? 0) : null;
 
   if (phase.name === "paid") {
     return (
       <PaidCelebration
         title="Received"
-        amount={formatMoney(phase.amount, phase.asset)}
-        subtitle={`${phase.payer ? `from ${shortAddress(phase.payer)} · ` : ""}into ${phase.card.name}`}
+        amount={formatHeadline(phase.amount, phase.asset, solUsd)}
+        subtitle={`${phase.asset === "SOL" ? `${formatMoney(phase.amount, "SOL")} · ` : ""}${phase.payer ? `from ${shortAddress(phase.payer)} · ` : ""}into ${phase.card.name}`}
         artSeed={phase.card.address}
         cardName={phase.card.name}
         actionLabel="Done"
@@ -136,8 +151,9 @@ export default function Request() {
         <View style={{ alignItems: "center", gap: 6, marginTop: 8 }}>
           <Text style={{ color: colors.muted, fontSize: 17, fontFamily: fonts.semibold }}>Requesting · into {phase.card.name}</Text>
           <Text style={{ color: colors.text, fontSize: 60, lineHeight: 68, fontFamily: fonts.display, letterSpacing: -1.8 }}>
-            {formatMoney(phase.amount, phase.asset)}
+            {formatHeadline(phase.amount, phase.asset, solUsd)}
           </Text>
+          {phase.asset === "SOL" ? <Text style={{ color: colors.muted, fontSize: 16, fontFamily: fonts.medium }}>{formatMoney(phase.amount, "SOL")}</Text> : null}
           {note.trim() ? <Text style={{ color: colors.muted, fontSize: 16, fontFamily: fonts.body }}>{note.trim()}</Text> : null}
         </View>
 
@@ -173,24 +189,22 @@ export default function Request() {
     <Screen
       footer={
         <Button
-          title={valid ? `Request ${formatMoney(valid, asset)}` : "Request"}
+          title={valid ? `Request ${inUsd && typedUsd ? formatUsd(typedUsd) : formatMoney(valid, asset)}` : "Request"}
           onPress={start}
           disabled={!valid}
         />
       }
     >
+      <AmountInput
+        value={amount}
+        onChangeText={setAmount}
+        prefix={inUsd ? "$" : undefined}
+        suffix={inUsd ? undefined : "SOL"}
+        caption={asset === "SOL" ? (valid && inUsd ? `≈ ${formatMoney(valid, "SOL")}` : solUsd ? "paid in SOL" : "paid in SOL · price unavailable") : "paid in USDC"}
+        autoFocus
+      />
+      <TokenChips value={asset} options={["SOL", "USDC"] as Token[]} onChange={setAsset} />
       <CardPicker label="Into" />
-      <AmountInput value={amount} onChangeText={setAmount} asset={asset} autoFocus />
-      <Pressable
-        onPress={() => setAsset((a) => (a === "USDC" ? "SOL" : "USDC"))}
-        accessibilityRole="button"
-        hitSlop={8}
-        style={{ alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 12, marginTop: -12 }}
-      >
-        <Text style={{ color: colors.muted, fontFamily: fonts.medium, fontSize: 14 }}>
-          {asset === "USDC" ? "Request in SOL instead" : "Request in £ instead"}
-        </Text>
-      </Pressable>
       <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="Dinner, tickets…" maxLength={60} />
       {phase.error ? <Status tone="error" text={phase.error} /> : null}
     </Screen>

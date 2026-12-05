@@ -3,7 +3,8 @@ import Animated, { interpolate, useAnimatedStyle, type SharedValue } from "react
 import { CardArt } from "./CardArt";
 import { ContactlessMark } from "./ContactlessMark";
 import { colors, fonts } from "./ui";
-import { formatUsdc } from "@/lib/format";
+import { formatSol, formatUsd } from "@/lib/format";
+import { totalUsd, usePrices } from "@/lib/store";
 import type { Balances } from "@/lib/solana";
 
 export const CARD_RADIUS = 18;
@@ -21,7 +22,9 @@ type FaceProps = {
 
 /** The one card face used everywhere: carousel, details, new card, Paid. */
 export function CardFace({ seed, name, balance, width, variant = "full", style }: FaceProps) {
+  const { solUsd } = usePrices();
   const height = Math.round(width / CARD_RATIO);
+  const usd = totalUsd(balance, solUsd);
   const r = variant === "thumb" ? Math.max(6, width * 0.07) : CARD_RADIUS;
   const k = width / 340; // scale type with the card
   return (
@@ -53,10 +56,10 @@ export function CardFace({ seed, name, balance, width, variant = "full", style }
           </View>
           <View style={{ position: "absolute", left: 20 * k, right: 20 * k, bottom: 16 * k, flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
             <Text style={{ color: "#fff", fontFamily: fonts.bold, fontSize: Math.max(16, 30 * k), letterSpacing: -0.6 * k }}>
-              {balance === undefined ? "" : balance ? `£${formatUsdc(balance.usdc)}` : "£—"}
+              {balance === undefined ? "" : usd !== null ? formatUsd(usd) : "$—"}
             </Text>
             <Text style={{ color: "rgba(255,255,255,0.8)", fontFamily: fonts.medium, fontSize: Math.max(10, 13 * k), marginBottom: 5 * k }}>
-              •• {seed.slice(-4)}
+              {balance ? `${formatSol(balance.sol)} SOL` : `•• ${seed.slice(-4)}`}
             </Text>
           </View>
         </>

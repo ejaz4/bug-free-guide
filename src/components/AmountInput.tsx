@@ -1,27 +1,30 @@
 import { useRef } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { DISPLAY_CURRENCY } from "@/config";
-import type { Asset } from "@/lib/solana";
-import { colors, fonts, radius, type } from "./ui";
+import { colors, fonts, radius } from "./ui";
 
-/** Huge centred amount entry. USDC shows a currency prefix, SOL a suffix. */
+/** Big centred amount entry: optional prefix ("$") or suffix ("SOL") and a caption line. */
 export function AmountInput({
   value,
   onChangeText,
-  asset = "USDC",
+  prefix,
+  suffix,
+  caption,
   autoFocus,
 }: {
   value: string;
   onChangeText: (v: string) => void;
-  asset?: Asset;
+  prefix?: string;
+  suffix?: string;
+  caption?: string;
   autoFocus?: boolean;
 }) {
   const ref = useRef<TextInput>(null);
-  const dim = { color: value ? colors.text : colors.faint };
+  const tone = { color: value ? colors.text : colors.faint };
+  const big = { fontFamily: fonts.bold, fontSize: 60, letterSpacing: -1.5, includeFontPadding: false, padding: 0 } as const;
   return (
-    <Pressable onPress={() => ref.current?.focus()} style={{ paddingVertical: 20, alignItems: "center" }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "center" }}>
-        {asset === "USDC" && <Text style={[type.hero, dim, { fontSize: 48, lineHeight: 80 }]}>{DISPLAY_CURRENCY}</Text>}
+    <Pressable onPress={() => ref.current?.focus()} style={{ alignItems: "center", paddingVertical: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", height: 84 }}>
+        {prefix ? <Text style={[big, tone, { marginRight: 2 }]}>{prefix}</Text> : null}
         <TextInput
           ref={ref}
           value={value}
@@ -30,43 +33,42 @@ export function AmountInput({
           placeholder="0"
           placeholderTextColor={colors.faint}
           selectionColor={colors.accent}
+          cursorColor={colors.accent}
           autoFocus={autoFocus}
           maxLength={12}
-          style={[type.hero, { color: colors.text, minWidth: 60, padding: 0, textAlign: "left", fontSize: 72, lineHeight: 80, letterSpacing: -2 }]}
+          textAlignVertical="center"
+          style={[big, { color: colors.text, minWidth: 40, height: 84, textAlign: "left" }]}
         />
-        {asset === "SOL" && <Text style={[type.hero, dim, { fontSize: 30, marginLeft: 8 }]}>SOL</Text>}
+        {suffix ? <Text style={[big, tone, { fontSize: 30, marginLeft: 8 }]}>{suffix}</Text> : null}
       </View>
-      <Text style={{ color: colors.muted, fontSize: 15, marginTop: 4, fontFamily: fonts.semibold }}>paid in {asset}</Text>
+      {caption ? <Text style={{ color: colors.muted, fontSize: 15, fontFamily: fonts.medium }}>{caption}</Text> : null}
     </Pressable>
   );
 }
 
-/** Two-way USDC / SOL switch. */
-export function AssetToggle({ value, onChange }: { value: Asset; onChange: (a: Asset) => void }) {
+/** Small token chooser. */
+export function TokenChips<T extends string>({ value, options, onChange }: { value: T; options: T[]; onChange: (t: T) => void }) {
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignSelf: "center",
-        backgroundColor: colors.card,
-        borderRadius: radius.pill,
-        padding: 4,
-      }}
-    >
-      {(["USDC", "SOL"] as const).map((a) => {
-        const on = a === value;
+    <View style={{ flexDirection: "row", alignSelf: "center", gap: 8 }}>
+      {options.map((o) => {
+        const on = o === value;
         return (
           <Pressable
-            key={a}
-            onPress={() => onChange(a)}
+            key={o}
+            onPress={() => onChange(o)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
             style={{
-              paddingHorizontal: 28,
-              paddingVertical: 12,
+              minHeight: 40,
+              paddingHorizontal: 18,
               borderRadius: radius.pill,
-              backgroundColor: on ? colors.accent : "transparent",
+              justifyContent: "center",
+              backgroundColor: on ? colors.tonal : "transparent",
+              borderWidth: 1,
+              borderColor: on ? colors.tonal : colors.line,
             }}
           >
-            <Text style={{ color: on ? colors.onAccent : colors.muted, fontSize: 16, fontFamily: fonts.heavy }}>{a}</Text>
+            <Text style={{ color: on ? colors.onTonal : colors.muted, fontFamily: fonts.semibold, fontSize: 15 }}>{o}</Text>
           </Pressable>
         );
       })}

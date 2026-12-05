@@ -15,11 +15,11 @@ import { SwipeToPay } from "@/components/SwipeToPay";
 import { Button, Label, Screen, Status, colors, fonts, radius, type } from "@/components/ui";
 import { explorerTxUrl } from "@/config";
 import { MOCK_CHAIN } from "@/lib/solana";
-import { formatMoney, formatSol, formatUsdc, shortAddress } from "@/lib/format";
+import { formatHeadline, formatMoney, formatSol, formatUsdc, shortAddress, usdValue } from "@/lib/format";
 import { takePendingPayUrl } from "@/lib/pendingPay";
 import { cancelScan, getNfcState, openNfcSettings, readSolanaUrl, type NfcState } from "@/lib/reader";
 import { assetOf, parsePaymentUrl, payUrl, type Asset, type ParsedPaymentUrl } from "@/lib/solana";
-import { addActivity, refreshBalances, resetSelectionToDefault, selectedCard, useCards, type CardMeta } from "@/lib/store";
+import { addActivity, getSolUsd, refreshBalances, resetSelectionToDefault, selectedCard, useCards, usePrices, type CardMeta } from "@/lib/store";
 
 type Req = ParsedPaymentUrl & { asset: Asset };
 type Phase =
@@ -31,8 +31,7 @@ type Phase =
 function toRequest(raw: string): Req {
   const req = parsePaymentUrl(raw);
   if (!req.amount) throw new Error("This request has no amount.");
-  const asset = assetOf(req);
-  if (!asset) throw new Error("Only USDC and SOL requests are supported.");
+  const asset = assetOf(req); // token-agnostic: SOL, USDC or any SPL mint
   return { ...req, asset };
 }
 
@@ -40,6 +39,7 @@ export default function Pay() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { balances: allBalances } = useCards();
+  const { solUsd } = usePrices();
   const card = selectedCard();
   const balances = card ? allBalances[card.address] : undefined;
   const [phase, setPhase] = useState<Phase>({ name: "scan" });
@@ -117,7 +117,7 @@ export default function Pay() {
     setPhase({ ...phase, paying: true, error: undefined });
     try {
       const { signature } = await payUrl(req, { walletId: card.id, from: card.address });
-      addActivity({ kind: "sent", amount: req.amount!, asset: req.asset, label: req.label ?? shortAddress(req.recipient), cardId: card.id, signature });
+      addActivity({ kind: "sent", amount: req.amount!, asset: req.asset, mint: req.splToken, usd: usdValue(req.amount, req.asset, getSolUsd()) ?? undefined, label: req.label ?? shortAddress(req.recipient), cardId: card.id, signature });
       setPhase({ name: "paid", req, signature, card });
       resetSelectionToDefault(); // the default card is back in charge for the next payment
       refreshBalances();
@@ -132,7 +132,7 @@ export default function Pay() {
     return (
       <PaidCelebration
         title="Paid"
-        amount={formatMoney(req.amount, req.asset)}
+        amount={formatHeadline(req.amount, req.asset, solUsd, req.splToken)}
         subtitle={`to ${req.label ?? shortAddress(req.recipient)}`}
         artSeed={paidWith.address}
         cardName={paidWith.name}
@@ -181,8 +181,11 @@ export default function Pay() {
                 {confirm.req.label ?? shortAddress(confirm.req.recipient)}
               </Text>
               <Text style={{ color: colors.text, fontSize: 60, lineHeight: 68, fontFamily: fonts.display, letterSpacing: -1.8 }} adjustsFontSizeToFit numberOfLines={1}>
-                {formatMoney(confirm.req.amount, confirm.req.asset)}
+                {formatHeadline(confirm.req.amount, confirm.req.asset, solUsd, confirm.req.splToken)}
               </Text>
+              {confirm.req.asset !== "USDC" ? (
+                <Text style={{ color: colors.muted, fontSize: 16, fontFamily: fonts.medium }}>{formatMoney(confirm.req.amount, confirm.req.asset, confirm.req.splToken)}</Text>
+              ) : null}
               {confirm.req.message ? (
                 <Text style={{ color: colors.muted, fontSize: 16, textAlign: "center", fontFamily: fonts.body }}>{confirm.req.message}</Text>
               ) : null}
@@ -215,7 +218,7 @@ export default function Pay() {
             {confirm.error ? <Status tone="error" text={confirm.error} /> : null}
 
             <SwipeToPay
-              label={`Swipe to pay ${formatMoney(confirm.req.amount, confirm.req.asset)}`}
+              label={`Swipe to pay ${formatHeadline(confirm.req.amount, confirm.req.asset, solUsd, confirm.req.splToken)}`}
               onComplete={pay}
               loading={confirm.paying}
               resetKey={confirm.attempt}

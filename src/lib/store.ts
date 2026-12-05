@@ -73,6 +73,36 @@ export function resetSettings() {
 }
 
 // ---------------------------------------------------------------------------
+// Prices (SOL/USD; USDC = $1). Mainnet market price, applied to devnet balances for display.
+// ---------------------------------------------------------------------------
+const priceStore = createStore<{ solUsd: number | null; at: number }>({ solUsd: null, at: 0 });
+export const usePrices = () => useStore(priceStore);
+export const getSolUsd = () => priceStore.get().solUsd;
+
+export async function refreshPrices(force = false) {
+  if (!force && Date.now() - priceStore.get().at < 60_000 && priceStore.get().solUsd) return;
+  const sources: [string, (j: any) => number | undefined][] = [
+    ["https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd", (j) => j?.solana?.usd],
+    ["https://lite-api.jup.ag/price/v3?ids=So11111111111111111111111111111111111111112", (j) => j?.So11111111111111111111111111111111111111112?.usdPrice],
+  ];
+  for (const [url, pick] of sources) {
+    try {
+      const v = Number(pick(await (await fetch(url)).json()));
+      if (v > 0) {
+        priceStore.set({ solUsd: v, at: Date.now() });
+        return;
+      }
+    } catch {}
+  }
+}
+
+/** Total USD value of a card's balances (SOL at market + USDC at $1). */
+export function totalUsd(b: Balances | undefined | null, solUsd: number | null): number | null {
+  if (!b) return null;
+  return b.usdc + (solUsd ? b.sol * solUsd : 0);
+}
+
+// ---------------------------------------------------------------------------
 // Activity
 // ---------------------------------------------------------------------------
 export type Activity = {
@@ -80,6 +110,10 @@ export type Activity = {
   kind: "sent" | "received";
   amount: string;
   asset: Asset;
+  /** SPL mint for "SPL" payments. */
+  mint?: string;
+  /** USD value at the time, when known. */
+  usd?: number;
   /** Counterparty: shop, person or "Payment received". */
   label: string;
   /** Which of my cards paid or got paid. */
@@ -270,6 +304,7 @@ export function defaultCard() {
 }
 
 export async function refreshBalances() {
+  refreshPrices();
   const { cards } = cardsStore.get();
   const entries = await Promise.all(
     cards.map(async (c) => [

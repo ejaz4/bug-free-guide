@@ -32,7 +32,7 @@ import {
   getCreateAssociatedTokenIdempotentInstruction,
   getTransferCheckedInstruction,
 } from "@solana-program/token";
-import { ENV, USDC_DECIMALS, USDC_MINT } from "@/config";
+import { ENV, USDC_MINT } from "@/config";
 import { assetOf } from "./assets";
 import { toBaseUnits } from "./url";
 import { getSigner, MAIN_WALLET_ID } from "./wallet";
@@ -104,40 +104,53 @@ function friendlySendError(e: any): Error {
   return new Error(e?.message ? `Payment failed: ${e.message}` : "Payment failed.");
 }
 
+const TOKEN_2022_PROGRAM = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
+
+/** Decimals and owning token program (classic or Token-2022) of any SPL mint. */
+async function mintInfo(mint: Address): Promise<{ decimals: number; program: Address }> {
+  const { value } = await rpc.getAccountInfo(mint, { encoding: "jsonParsed", commitment: "confirmed" }).send();
+  const decimals = (value?.data as any)?.parsed?.info?.decimals;
+  if (!value || typeof decimals !== "number") throw new Error("That token doesn't exist on devnet.");
+  const owner = String(value.owner);
+  if (owner !== TOKEN_PROGRAM_ADDRESS && owner !== TOKEN_2022_PROGRAM) throw new Error("That isn't an SPL token.");
+  return { decimals, program: address(owner) };
+}
+
+/** UI balance of `mint` held by `owner` (sum of its token accounts). */
+async function tokenBalance(owner: Address, mint: Address): Promise<number> {
+  const { value } = await rpc.getTokenAccountsByOwner(owner, { mint }, { encoding: "jsonParsed", commitment: "confirmed" }).send();
+  return value.reduce((sum, { account }) => sum + Number((account.data as any)?.parsed?.info?.tokenAmount?.uiAmountString ?? 0), 0);
+}
+
 async function realPayUrl(parsed: ParsedPaymentUrl, opts: PayOptions): Promise<{ signature: Signature }> {
   const asset = assetOf(parsed);
-  if (!asset) throw new Error("Only USDC and SOL requests are supported.");
   if (!parsed.amount) throw new Error("This request has no amount.");
 
   const signer = await getSigner(opts.walletId ?? MAIN_WALLET_ID);
   const recipient = address(parsed.recipient);
-
-  // Friendly checks before we build anything.
-  const balances = await realGetBalances(signer.address);
   const amount = Number(parsed.amount);
-  if (asset === "SOL" && balances.sol < amount + MIN_SOL_FOR_FEE) throw new Error("Not enough SOL on this card.");
-  if (asset === "USDC" && balances.usdc < amount) throw new Error("Not enough USDC on this card.");
-  if (asset === "USDC" && balances.sol < MIN_SOL_FOR_USDC_TRANSFER) throw new Error("This card needs a little devnet SOL for fees. Add some in Settings.");
+  const sol = Number((await rpc.getBalance(signer.address, { commitment: "confirmed" }).send()).value) / LAMPORTS_PER_SOL;
 
   const instructions: Instruction[] = [];
   if (parsed.memo) instructions.push(getAddMemoInstruction({ memo: parsed.memo }));
 
   if (asset === "SOL") {
+    if (sol < amount + MIN_SOL_FOR_FEE) throw new Error("Not enough SOL on this card.");
     const transfer = getTransferSolInstruction({ source: signer, destination: recipient, amount: lamports(toBaseUnits(parsed.amount, 9)) });
     instructions.push(withReference(transfer, parsed.reference));
   } else {
-    const mint = address(USDC_MINT);
-    const [source] = await findAssociatedTokenPda({ owner: signer.address, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
-    const [destination] = await findAssociatedTokenPda({ owner: recipient, mint, tokenProgram: TOKEN_PROGRAM_ADDRESS });
-    instructions.push(getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: destination, owner: recipient, mint }));
-    const transfer = getTransferCheckedInstruction({
-      source,
-      mint,
-      destination,
-      authority: signer,
-      amount: toBaseUnits(parsed.amount, USDC_DECIMALS),
-      decimals: USDC_DECIMALS,
-    });
+    // Any SPL token (USDC or otherwise): read its decimals and program from the mint.
+    const mint = address(parsed.splToken!);
+    const { decimals, program } = await mintInfo(mint);
+    if ((await tokenBalance(signer.address, mint)) < amount) throw new Error(asset === "USDC" ? "Not enough USDC on this card." : "Not enough of that token on this card.");
+    if (sol < MIN_SOL_FOR_USDC_TRANSFER) throw new Error("This card needs a little devnet SOL for fees.");
+    const [source] = await findAssociatedTokenPda({ owner: signer.address, mint, tokenProgram: program });
+    const [destination] = await findAssociatedTokenPda({ owner: recipient, mint, tokenProgram: program });
+    instructions.push(getCreateAssociatedTokenIdempotentInstruction({ payer: signer, ata: destination, owner: recipient, mint, tokenProgram: program }));
+    const transfer = getTransferCheckedInstruction(
+      { source, mint, destination, authority: signer, amount: toBaseUnits(parsed.amount, decimals), decimals },
+      { programAddress: program },
+    );
     instructions.push(withReference(transfer, parsed.reference));
   }
 

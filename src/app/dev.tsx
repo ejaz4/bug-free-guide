@@ -10,7 +10,7 @@ const TEST_RECIPIENT = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
 
 export default function Dev() {
   const router = useRouter();
-  const simulateTap = (asset: Asset) => {
+  const simulateTap = (asset: "USDC" | "SOL") => {
     setPendingPayUrl(
       buildPaymentUrl({
         recipient: TEST_RECIPIENT,

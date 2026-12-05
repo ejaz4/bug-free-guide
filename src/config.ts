@@ -12,7 +12,7 @@ export const USDC_MINT = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 export const USDC_DECIMALS = 6;
 
 /** Currency symbol shown next to amounts on screen. */
-export const DISPLAY_CURRENCY = "£";
+export const DISPLAY_CURRENCY = "$";
 
 /** Devnet faucets: SOL for fees, Circle for test USDC. */
 export const SOL_FAUCET_URL = "https://faucet.solana.com";

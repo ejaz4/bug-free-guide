@@ -2,20 +2,28 @@
 // (or receives). The selected card carries a green check; others dim their art only.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
+import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { CardArt } from "./CardArt";
 import { Label, colors, fonts, radius } from "./ui";
-import { formatUsdc } from "@/lib/format";
-import { selectCard, useCards } from "@/lib/store";
+import { formatUsd } from "@/lib/format";
+import { selectCard, totalUsd, useCards, usePrices } from "@/lib/store";
 
 export function CardPicker({ label = "Card", disabled }: { label?: string; disabled?: boolean }) {
   const { cards, selectedId, defaultId, balances } = useCards();
+  const { solUsd } = usePrices();
   const selected = selectedId ?? defaultId;
+  const scroller = useRef<ScrollView>(null);
+  // Keep the selected card in view.
+  useEffect(() => {
+    const i = cards.findIndex((c) => c.id === selected);
+    if (i > 0) setTimeout(() => scroller.current?.scrollTo({ x: Math.max(0, i * 140 - 40), animated: false }), 0);
+  }, [selected, cards.length]);
   if (cards.length === 0) return null;
   return (
     <View style={{ gap: 10 }}>
       <Label>{label}</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4, paddingHorizontal: 4 }} style={{ marginHorizontal: -4 }}>
+      <ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4, paddingHorizontal: 4 }} style={{ marginHorizontal: -4 }}>
         {cards.map((c) => {
           const on = c.id === selected;
           const b = balances[c.address];
@@ -45,7 +53,7 @@ export function CardPicker({ label = "Card", disabled }: { label?: string; disab
                   {c.name}
                 </Text>
                 <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 12 }}>
-                  {b ? `£${formatUsdc(b.usdc)}` : "…"}
+                  {b ? formatUsd(totalUsd(b, solUsd) ?? 0) : "…"}
                   {c.id === defaultId ? " · Default" : ""}
                 </Text>
               </View>

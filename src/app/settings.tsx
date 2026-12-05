@@ -7,9 +7,9 @@ import { Alert, Linking, Pressable, Text, View } from "react-native";
 import { CardFace } from "@/components/WallCard";
 import { Button, Field, Screen, Status, colors, fonts, radius } from "@/components/ui";
 import { ENV, SOL_FAUCET_URL } from "@/config";
-import { formatUsdc } from "@/lib/format";
+import { formatUsd } from "@/lib/format";
 import { getRecoveryPhrase, requestAirdrop } from "@/lib/solana";
-import { defaultCard, eraseAllWallets, refreshBalances, resetSettings, updateSettings, useCards, useSettings } from "@/lib/store";
+import { defaultCard, eraseAllWallets, refreshBalances, resetSettings, totalUsd, updateSettings, useCards, usePrices, useSettings } from "@/lib/store";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -17,6 +17,7 @@ export default function Settings() {
   const router = useRouter();
   const settings = useSettings();
   const { cards, defaultId, balances } = useCards();
+  const { solUsd } = usePrices();
   const [draft, setDraft] = useState(settings);
   const [hasPhrase, setHasPhrase] = useState(false);
   const [showMerchant, setShowMerchant] = useState(false);
@@ -80,7 +81,7 @@ export default function Settings() {
             key={c.id}
             leading={<CardFace seed={c.address} width={56} variant="thumb" />}
             label={c.name}
-            sub={`${balances[c.address] ? `£${formatUsdc(balances[c.address].usdc)}` : "…"}${c.id === defaultId ? " · Default" : ""}${c.source === "imported" ? " · Imported" : ""}`}
+            sub={`${balances[c.address] ? formatUsd(totalUsd(balances[c.address], solUsd) ?? 0) : "…"}${c.id === defaultId ? " · Default" : ""}${c.source === "imported" ? " · Imported" : ""}`}
             onPress={() => router.push({ pathname: "/card/[id]", params: { id: c.id } })}
           />
         ))}
