@@ -53,11 +53,35 @@ keeps the key in the phone's secure storage. Your wallet address is how other pe
 | Solana Pay URL build / parse | Done, tested (`npm test`) |
 | Home, Settings | Done |
 | Pay (NFC + QR, swipe to pay), Receive (NFC + QR) | Done, USDC and SOL |
-| Merchant screen | In progress |
+| Merchant terminal (polls the merchant API, NFC + QR, manual fallback) | Done; mock API until the real one lands |
 | On-chain balances / transfer / confirmation | Mocked in `src/lib/solana/chain.ts` (the real recipe is in the JSDoc) |
 | Round-up into wrapped stocks | Planned |
 
 Out of scope for now: seed phrases and backup, multiple accounts, iOS, mainnet.
+
+## Merchant API
+
+In Merchant mode the phone acts as a card terminal driven by the till / EPOS server:
+
+```
+GET  {API}/api/terminal/{terminalId}/next  -> {id, url, amount, label, message, memo, reference} | 204
+POST {API}/api/confirm  {reference}        -> {status: "pending" | "paid" | "expired", signature?, payer?}
+```
+
+The phone polls `next` every second. When a bill arrives it broadcasts the order's Solana Pay
+`url` over NFC (with a QR fallback) and polls `confirm` every second until it's paid or expired.
+Then it shows **Paid ✓** and goes back to waiting. After 3 failed polls it offers manual amount
+entry, which is paid to the phone's own wallet and confirmed on-chain.
+
+Until the real API is ready, `npm run mock-api` runs a stand-in on the laptop (port 3000) with
+the same contract. It also serves a small till page at `http://localhost:3000/` for building a
+bill of items, and auto-pays orders 8 s after the first confirm poll.
+
+How the phone reaches the API (Settings → API URL, or `EXPO_PUBLIC_API_URL`):
+
+- **USB**: `adb reverse tcp:3000 tcp:3000`, then use `http://localhost:3000` (the default).
+- **Same Wi-Fi**: `http://<laptop LAN IP>:3000`. Cleartext HTTP is allowed for this.
+- **Deployed**: the server's URL.
 
 ## Run it
 
@@ -67,7 +91,8 @@ phones to try Pay and Receive.
 ```bash
 npm install
 npx expo run:android            # build + install the dev app
-adb reverse tcp:3000 tcp:3000   # local merchant API, if you're running one
+npm run mock-api                # mock merchant API on :3000 (until the real one lands)
+adb reverse tcp:3000 tcp:3000   # let the phone reach it over USB
 npm test                        # payment URL tests
 ```
 
@@ -80,7 +105,8 @@ Configuration (copy `.env.example` to `.env.local`):
 | `EXPO_PUBLIC_RPC_URL` | `https://api.devnet.solana.com` |
 
 Settings → **Dev self-test** checks that Kit's key generation, signing and address derivation
-give the same output on the phone as on Node.
+give the same output on the phone as on Node. The same screen has **Simulate tap** buttons
+(USDC / SOL) that open Pay with a sample request, for testing with a single phone.
 
 ## Code map
 
@@ -90,5 +116,7 @@ give the same output on the phone as on Node.
 | `src/lib/solana/` | Wallet, Solana Pay URLs, chain calls: the only Solana API the UI uses |
 | `src/lib/hce.ts` | Broadcast a payment URL over NFC |
 | `src/lib/reader.ts` | Read a payment URL over NFC |
+| `src/lib/merchantApi.ts` | Merchant API client (`next`, `confirm`) |
+| `scripts/mock-api.mjs` | Mock merchant API + till page |
 | `src/polyfills.ts` | WebCrypto polyfills for Kit (loaded first, from `index.ts`) |
 | `plugins/withReactNativeHce.js` | Android HCE service + AID config plugin |
