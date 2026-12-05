@@ -40,3 +40,6 @@ yarn-error.*
 /ios
 /android
 .impeccable/reference/
+
+# round-up stock desk key + mints (scripts/stock-desk.mjs)
+scripts/.stock-desk*.json

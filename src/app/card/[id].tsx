@@ -8,6 +8,7 @@ import { Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from "r
 import QRCode from "react-native-qrcode-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ContactlessMark } from "@/components/ContactlessMark";
+import { RoundUpSection } from "@/components/RoundUpSection";
 import { CardFace } from "@/components/WallCard";
 import { colors, fonts, radius } from "@/components/ui";
 import { SOL_FAUCET_URL, USDC_FAUCET_URL, explorerAddressUrl } from "@/config";
@@ -69,6 +70,8 @@ export default function CardDetail() {
           thumbColor={isDefault ? colors.onAccent : colors.muted}
         />
       </Row>
+
+      <RoundUpSection card={card} />
 
       {renaming ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16, minHeight: 56 }}>

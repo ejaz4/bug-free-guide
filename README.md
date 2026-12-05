@@ -19,9 +19,11 @@ The merchant builds a bill of items. That bill becomes a single payment request,
 phone broadcasts over NFC like a card terminal. A customer opens **Pay** on their own phone
 and taps to settle the bill.
 
-**Round-up investing (merchant transactions):** when you pay a merchant, the total can be
-rounded up. The difference is invested in a Solana wrapped stock of your choice
-(tokenised equities on Solana).
+**Round-up investing (merchant transactions):** turn it on per card (card details → *Round up
+shop payments*) and pick a stock: S&P 500 (SPY), Apple, NVIDIA or Tesla. When that card pays a
+merchant bill, the shop gets the bill as usual and the gap to the next whole unit (£4.30 → 70p)
+buys that stock on Solana. The pay sheet shows the round-up before you swipe; the Paid screen
+shows the shares bought, and card details show what the card holds and what it's worth.
 
 ### Accounts and cards
 
@@ -65,7 +67,7 @@ Merchant sales go to the default card.
 | Merchant terminal (polls the merchant API, NFC + QR, manual fallback) | Done; mock API until the real one lands |
 | On-chain balances / transfer / confirmation | Real, on devnet (`src/lib/solana/chain.ts`). `EXPO_PUBLIC_MOCK_CHAIN=1` swaps in an offline mock |
 | Funding test cards | Card details → Get devnet SOL (faucet.solana.com) / Get devnet USDC (faucet.circle.com) |
-| Round-up into wrapped stocks | Planned |
+| Round-up into tokenised stocks | Done, on devnet: real swap; stand-in stock tokens priced from mainnet xStocks (see below) |
 
 Out of scope for now: seed phrases and backup, multiple accounts, iOS, mainnet.
 
@@ -92,6 +94,40 @@ How the phone reaches the API (Settings → API URL, or `EXPO_PUBLIC_API_URL`):
 - **USB**: `adb reverse tcp:3000 tcp:3000`, then use `http://localhost:3000` (the default).
 - **Same Wi-Fi**: `http://<laptop LAN IP>:3000`. Cleartext HTTP is allowed for this.
 - **Deployed**: the server's URL.
+
+## Round-ups (stock desk)
+
+Real tokenised stocks (xStocks) only exist on mainnet, and this app runs on devnet. So
+`scripts/stock-desk.mjs`, served by the mock API, runs a small **stock desk**. Each stock is a
+devnet SPL token (8 decimals) that the desk mints. Its price is the live USD price of the real
+tokenised stock on Solana mainnet (SPYx, AAPLx, NVDAx, TSLAx) from Jupiter's price API.
+
+After a merchant payment confirms, the phone asks the desk for a quote and builds **one
+transaction**, signed by the card. That transaction:
+
+1. creates the card's token account for the stock, if it doesn't have one yet,
+2. sends the round-up in USDC from the card to the desk,
+3. mints the quoted shares from the desk to the card,
+4. adds a memo, `Solana Swipe round-up <symbol> <quoteId>`.
+
+The desk rebuilds those exact instructions from its quote. It adds its signature (as mint
+authority) only if they match, then sends the transaction. The swap lands whole or not at all.
+It's a separate transaction from the payment, so a failed round-up never touches the shop's
+payment. Only USDC bills with an order id count as merchant payments; person-to-person
+payments and SOL payments aren't rounded up.
+
+```
+GET  {API}/api/invest/stocks                      -> {desk, ready, error?, stocks: [{symbol, name, mint, decimals, priceUsd, pricedFrom}]}
+POST {API}/api/invest/quote {owner, symbol, usdc} -> {quoteId, owner, symbol, mint, decimals, desk, usdc, shares, priceUsd, expiresAt}
+POST {API}/api/invest/fill  {quoteId, transaction} -> {signature}     (transaction: base64, signed by the card)
+```
+
+**One-time setup:** on start, `npm run mock-api` prints the desk's address. Send it about
+0.01 devnet SOL (faucet.solana.com) so it can create its mints and USDC account; it does that
+by itself as soon as it's funded. The desk's key and mints are kept in `scripts/.stock-desk.json`
+(gitignored). The card pays each swap's fees: about 0.002 SOL the first time it buys a given
+stock (token account rent), then 0.00001 SOL. Set `JUP_API_KEY` to use Jupiter's keyed API
+instead of the free `lite-api.jup.ag`.
 
 ## Run it
 
@@ -128,5 +164,8 @@ give the same output on the phone as on Node. The same screen has **Simulate tap
 | `src/lib/reader.ts` | Read a payment URL over NFC |
 | `src/lib/merchantApi.ts` | Merchant API client (`next`, `confirm`) |
 | `scripts/mock-api.mjs` | Mock merchant API + till page |
+| `scripts/stock-desk.mjs` | Stock desk for round-ups (quotes, co-signs swaps), mounted by the mock API |
+| `src/lib/solana/invest.ts` | Round-up swap: quote, build + sign, holdings |
+| `src/lib/roundup.ts` | Per-card round-up setting, stock list, invest after a payment |
 | `src/polyfills.ts` | WebCrypto polyfills for Kit (loaded first, from `index.ts`) |
 | `plugins/withReactNativeHce.js` | Android HCE service + AID config plugin |

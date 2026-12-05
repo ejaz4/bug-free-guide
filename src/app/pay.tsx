@@ -6,18 +6,20 @@ import * as Haptics from "expo-haptics";
 import { useAudioPlayer } from "expo-audio";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Modal, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CardPicker } from "@/components/CardPicker";
 import { NfcPulse } from "@/components/NfcPulse";
 import { PaidCelebration } from "@/components/PaidCelebration";
+import { formatShares } from "@/components/RoundUpSection";
 import { SwipeToPay } from "@/components/SwipeToPay";
 import { Button, Label, Screen, Status, colors, fonts, radius, type } from "@/components/ui";
 import { explorerTxUrl } from "@/config";
 import { MOCK_CHAIN } from "@/lib/solana";
-import { formatHeadline, formatMoney, formatSol, formatUsdc, shortAddress, usdValue } from "@/lib/format";
+import { formatHeadline, formatMoney, formatSol, formatUsd, formatUsdc, shortAddress, usdValue } from "@/lib/format";
 import { takePendingPayUrl } from "@/lib/pendingPay";
+import { investForPayment, planForPayment, planRoundUp, useRoundUp, type RoundUpPlan } from "@/lib/roundup";
 import { cancelScan, getNfcState, openNfcSettings, readSolanaUrl, type NfcState } from "@/lib/reader";
 import { assetOf, parsePaymentUrl, payUrl, type Asset, type ParsedPaymentUrl } from "@/lib/solana";
 import { addActivity, getSettings, getSolUsd, loadCards, refreshBalances, resetSelectionToDefault, selectedCard, useCards, usePrices, type CardMeta } from "@/lib/store";
@@ -27,6 +29,8 @@ type Phase =
   | { name: "scan" }
   | { name: "confirm"; req: Req; paying?: boolean; error?: string; attempt: number; express?: boolean }
   | { name: "paid"; req: Req; signature: string; card: CardMeta };
+/** The round-up after a merchant payment: invested on chain in a second step. */
+type Invest = { plan: RoundUpPlan } & ({ status: "investing" } | { status: "done"; shares: number; signature: string } | { status: "failed"; error: string });
 
 /** Turns a raw string into a payable request, or explains why not. */
 function toRequest(raw: string): Req {
@@ -53,6 +57,8 @@ export default function Pay() {
   const chime = useAudioPlayer(require("../../assets/sounds/paid.wav"));
   const payNowRef = useRef<(req: Req) => void>(() => {});
   const [showDetails, setShowDetails] = useState(false);
+  const roundUpPref = useRoundUp(card?.id);
+  const [invest, setInvest] = useState<Invest | null>(null);
 
   const handleRaw = useCallback((raw: string) => {
     try {
@@ -133,6 +139,18 @@ export default function Pay() {
       } catch {}
       resetSelectionToDefault(); // the default card is back in charge for the next payment
       refreshBalances();
+      // The shop is paid; now invest the round-up. Its own transaction, so a failure here never touches the payment.
+      setInvest(null);
+      planForPayment(card.id, req).then((plan) => {
+        if (!plan) return;
+        setInvest({ plan, status: "investing" });
+        investForPayment(card, plan)
+          .then(({ quote, signature: sig }) =>
+            setInvest({ plan, status: "done", shares: Number(quote.shares) / 10 ** quote.decimals, signature: sig }),
+          )
+          .catch((e: any) => setInvest({ plan, status: "failed", error: e?.message ?? "Round-up failed." }))
+          .finally(refreshBalances);
+      });
     } catch (e: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setPhase({ name: "confirm", req, paying: false, error: e?.message ?? "Payment failed.", attempt: attempt + 1 });
@@ -161,6 +179,7 @@ export default function Pay() {
             <Ionicons name="open-outline" size={16} color="#fff" />
           </Pressable>
         )}
+        {invest ? <RoundUpStatus invest={invest} /> : null}
       </PaidCelebration>
     );
   }
@@ -203,6 +222,17 @@ export default function Pay() {
               {confirm.req.message ? (
                 <Text style={{ color: colors.muted, fontSize: 16, textAlign: "center", fontFamily: fonts.body }}>{confirm.req.message}</Text>
               ) : null}
+              {(() => {
+                const plan = planRoundUp(roundUpPref, confirm.req, solUsd);
+                return plan ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 }}>
+                    <Ionicons name="trending-up" size={16} color={colors.accent} />
+                    <Text style={{ color: colors.text, fontSize: 15, fontFamily: fonts.medium }}>
+                      Rounds up to {formatUsd(plan.roundedTo)} · {formatUsd(Number(plan.usd))} into {plan.symbol}
+                    </Text>
+                  </View>
+                ) : null;
+              })()}
             </View>
 
             <CardPicker label="Card" disabled={confirm.paying} />
@@ -320,6 +350,27 @@ export default function Pay() {
 
       {sheet}
     </Screen>
+  );
+}
+
+function RoundUpStatus({ invest }: { invest: Invest }) {
+  const { plan } = invest;
+  const amount = formatUsd(Number(plan.usd));
+  return (
+    <View style={{ marginTop: 10, flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 320 }}>
+      {invest.status === "investing" ? (
+        <ActivityIndicator size="small" color={colors.accent} />
+      ) : (
+        <Ionicons name={invest.status === "done" ? "trending-up" : "alert-circle-outline"} size={18} color={invest.status === "done" ? colors.accent : colors.muted} />
+      )}
+      <Text style={{ color: invest.status === "failed" ? colors.muted : colors.text, fontSize: 15, fontFamily: fonts.body, flexShrink: 1 }}>
+        {invest.status === "investing"
+          ? `Investing your ${amount} round-up in ${plan.symbol}…`
+          : invest.status === "done"
+            ? `${amount} round-up bought ${formatShares(invest.shares)} ${plan.symbol}`
+            : `Round-up not invested: ${invest.error}`}
+      </Text>
+    </View>
   );
 }
 

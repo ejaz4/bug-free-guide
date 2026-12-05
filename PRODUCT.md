@@ -58,7 +58,12 @@ terminal, with no card network or terminal hardware.
 - On-chain calls are real on devnet (balances, SOL/USDC transfers, reference lookup); the public
   RPC no longer airdrops, so test funds come from faucet.solana.com / faucet.circle.com.
 - Merchant terminal is a merchant tool: it lives in Settings, not on every consumer's Home.
-- Round-up investing into Solana wrapped stocks on merchant payments: planned, not built.
+- **Round-ups, per card.** When a card has it on, merchant bills (USDC with an order id) round up
+  to the next whole unit and the difference buys a stock the user picked (SPY, AAPL, NVDA,
+  TSLA). This is a real on-chain swap on devnet: the card's USDC goes to a stock desk and the desk
+  mints a devnet stand-in token, in one transaction, priced live from the mainnet tokenised stock
+  (xStocks via Jupiter). The shop is always paid the bill exactly; the round-up is a separate
+  step and can fail without touching the payment.
 
 ## Brand Commitments
 
