@@ -12,7 +12,7 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.bg },
         }}
       >
-        <Stack.Screen name="index" options={{ title: "Zap Tap" }} />
+        <Stack.Screen name="index" options={{ title: "Solana Swipe" }} />
         <Stack.Screen name="receive" options={{ title: "Receive" }} />
         <Stack.Screen name="pay" options={{ title: "Pay" }} />
       </Stack>

@@ -14,7 +14,7 @@ type Phase =
 export default function Receive() {
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("EUR");
-  const [payee, setPayee] = useState("Zap Merchant");
+  const [payee, setPayee] = useState("Merchant");
   const [memo, setMemo] = useState("");
   const [phase, setPhase] = useState<Phase>({ name: "form" });
   const [lastWriteRaw, setLastWriteRaw] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export default function Receive() {
     if (e.type === "write") {
       setLastWriteRaw(e.text);
       const msg = decode(e.text);
-      if (msg?.kind === "zap.res" && msg.id === request.id) {
+      if (msg?.kind === "swipe.res" && msg.id === request.id) {
         requestRef.current = null;
         stopEmulating();
         Haptics.notificationAsync(
@@ -67,7 +67,7 @@ export default function Receive() {
     const request = createRequest({
       amount: String(n),
       currency: currency.trim() || "EUR",
-      payee: payee.trim() || "Zap Merchant",
+      payee: payee.trim() || "Merchant",
       memo: memo.trim() || undefined,
     });
     try {

@@ -1,4 +1,4 @@
-# Zap Tap
+# Solana Swipe
 
 Android tap-to-pay round trip over NFC, scraped together from `react-hce-test` and the
 `zap-payments-*` repos with all chain code removed.
@@ -24,9 +24,9 @@ Install on both phones, open **Receive** on one and **Pay** on the other, then h
 ```
 Receiver (HCE tag)                         Payer (reader)
 ──────────────────                         ──────────────
-startEmulating(zap.req) ──── tap 1 ────▶  scanRequest()      → review screen
+startEmulating(swipe.req) ──── tap 1 ────▶  scanRequest()      → review screen
 HCE_STATE_READ                             Approve / Decline
-                         ◀─── tap 2 ────  sendResponse()     re-reads, checks id, writes zap.res
+                         ◀─── tap 2 ────  sendResponse()     re-reads, checks id, writes swipe.res
 HCE_STATE_WRITE_FULL → decode → done
 ```
 
@@ -34,9 +34,9 @@ The wire format is one NDEF Text record of JSON (`src/lib/protocol.ts`):
 
 ```jsonc
 // request (on the tag)
-{ "v": 1, "kind": "zap.req", "id": "9f1c…", "amount": "4.5", "currency": "EUR", "payee": "Zap Merchant", "memo": "Coffee", "ts": 1733400000000 }
+{ "v": 1, "kind": "swipe.req", "id": "9f1c…", "amount": "4.5", "currency": "EUR", "payee": "Merchant", "memo": "Coffee", "ts": 1733400000000 }
 // response (written back by the payer)
-{ "v": 1, "kind": "zap.res", "id": "9f1c…", "status": "approved", "ts": 1733400004000 }
+{ "v": 1, "kind": "swipe.res", "id": "9f1c…", "status": "approved", "ts": 1733400004000 }
 ```
 
 ## Files

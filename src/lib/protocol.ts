@@ -9,7 +9,7 @@ export const PROTOCOL_VERSION = 1;
 
 export type PaymentRequest = {
   v: typeof PROTOCOL_VERSION;
-  kind: "zap.req";
+  kind: "swipe.req";
   id: string;
   amount: string;
   currency: string;
@@ -22,13 +22,13 @@ export type PaymentStatus = "approved" | "declined";
 
 export type PaymentResponse = {
   v: typeof PROTOCOL_VERSION;
-  kind: "zap.res";
+  kind: "swipe.res";
   id: string; // echoes PaymentRequest.id
   status: PaymentStatus;
   ts: number;
 };
 
-export type ZapMessage = PaymentRequest | PaymentResponse;
+export type SwipeMessage = PaymentRequest | PaymentResponse;
 
 export function newId(): string {
   let id = "";
@@ -41,7 +41,7 @@ export function createRequest(
 ): PaymentRequest {
   return {
     v: PROTOCOL_VERSION,
-    kind: "zap.req",
+    kind: "swipe.req",
     id: newId(),
     amount: input.amount,
     currency: input.currency.toUpperCase(),
@@ -52,15 +52,15 @@ export function createRequest(
 }
 
 export function createResponse(id: string, status: PaymentStatus): PaymentResponse {
-  return { v: PROTOCOL_VERSION, kind: "zap.res", id, status, ts: Date.now() };
+  return { v: PROTOCOL_VERSION, kind: "swipe.res", id, status, ts: Date.now() };
 }
 
-export function encode(msg: ZapMessage): string {
+export function encode(msg: SwipeMessage): string {
   return JSON.stringify(msg);
 }
 
-/** Returns null for anything that isn't a well-formed Zap message. */
-export function decode(text: string | null | undefined): ZapMessage | null {
+/** Returns null for anything that isn't a well-formed Solana Swipe message. */
+export function decode(text: string | null | undefined): SwipeMessage | null {
   if (!text) return null;
   let m: any;
   try {
@@ -70,13 +70,13 @@ export function decode(text: string | null | undefined): ZapMessage | null {
   }
   if (!m || m.v !== PROTOCOL_VERSION || typeof m.id !== "string") return null;
 
-  if (m.kind === "zap.req") {
+  if (m.kind === "swipe.req") {
     const amount = Number(m.amount);
     if (!Number.isFinite(amount) || amount <= 0) return null;
     if (typeof m.currency !== "string" || typeof m.payee !== "string") return null;
     return m as PaymentRequest;
   }
-  if (m.kind === "zap.res") {
+  if (m.kind === "swipe.res") {
     if (m.status !== "approved" && m.status !== "declined") return null;
     return m as PaymentResponse;
   }

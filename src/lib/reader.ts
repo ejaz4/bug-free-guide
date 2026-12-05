@@ -5,7 +5,7 @@ import {
   encode,
   type PaymentRequest,
   type PaymentResponse,
-  type ZapMessage,
+  type SwipeMessage,
 } from "./protocol";
 
 let startPromise: Promise<void> | null = null;
@@ -56,7 +56,7 @@ function isTextRecord(r: NdefRecord) {
   return Ndef.isType(r, Ndef.TNF_WELL_KNOWN, Ndef.RTD_TEXT);
 }
 
-async function readMessage(): Promise<{ raw: string; msg: ZapMessage | null }> {
+async function readMessage(): Promise<{ raw: string; msg: SwipeMessage | null }> {
   const tag = await NfcManager.getTag();
   const record = tag?.ndefMessage?.find(isTextRecord);
   if (!record) throw new Error("No NDEF text record on that tag.");
@@ -68,7 +68,7 @@ async function readMessage(): Promise<{ raw: string; msg: ZapMessage | null }> {
 export function scanRequest(): Promise<{ raw: string; request: PaymentRequest }> {
   return withNdefTag(async () => {
     const { raw, msg } = await readMessage();
-    if (msg?.kind !== "zap.req") throw new Error("That tag isn't a Zap payment request.");
+    if (msg?.kind !== "swipe.req") throw new Error("That tag isn't a Solana Swipe payment request.");
     return { raw, request: msg };
   });
 }
@@ -83,9 +83,9 @@ export function sendResponse(response: PaymentResponse): Promise<{ raw: string }
     const raw = encode(response);
 
     // A retried tap after a write that actually landed — nothing left to do.
-    if (msg?.kind === "zap.res" && msg.id === response.id) return { raw };
+    if (msg?.kind === "swipe.res" && msg.id === response.id) return { raw };
 
-    if (msg?.kind !== "zap.req") throw new Error("That tag isn't a Zap payment request.");
+    if (msg?.kind !== "swipe.req") throw new Error("That tag isn't a Solana Swipe payment request.");
     if (msg.id !== response.id) {
       throw new Error("This is a different payment request. Tap the same phone again.");
     }
