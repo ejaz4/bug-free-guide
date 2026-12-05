@@ -21,6 +21,7 @@ import {
 } from "@/lib/solana";
 import { addActivity, refreshBalances, refreshPrices, selectedCard, usePrices, useSettings, type CardMeta } from "@/lib/store";
 import { usePoll } from "@/lib/usePoll";
+import { speak } from "@/lib/voice";
 
 type Token = "SOL" | "USDC";
 type Live = { url: string; amount: string; asset: Token; reference: string; tapped: boolean; nfcError?: string; card: CardMeta };
@@ -110,6 +111,7 @@ export default function Request() {
         signature: r.signature,
       });
       setPhase({ name: "paid", amount: live.amount, asset: live.asset, payer: r.payer, card: live.card });
+      speak(`Payment of ${formatMoney(live.amount, live.asset)} received.`);
       refreshBalances();
     },
     1000,

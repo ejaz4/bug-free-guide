@@ -45,19 +45,41 @@ function recordToString(r: NdefRecord): string | null {
 }
 
 /**
+ * Wait for one tag and return every decodable NDEF string on it (URI and
+ * Text records). Shared by readSolanaUrl and the transit reader below so
+ * there's exactly one requestTechnology/getTag/cancelScan dance.
+ */
+async function readNdefStrings(alertMessage: string): Promise<string[]> {
+  await ensureStarted();
+  try {
+    await NfcManager.requestTechnology(NfcTech.Ndef, { alertMessage });
+    const tag = await NfcManager.getTag();
+    return (tag?.ndefMessage ?? []).map(recordToString).filter(Boolean) as string[];
+  } finally {
+    cancelScan();
+  }
+}
+
+/**
  * Wait for one tag and return the first `solana:` string on it.
  * Rejects when cancelled (cancelScan) or if the tag has no Solana Pay URL.
  */
 export async function readSolanaUrl(): Promise<string> {
-  await ensureStarted();
-  try {
-    await NfcManager.requestTechnology(NfcTech.Ndef, { alertMessage: "Hold near the other phone" });
-    const tag = await NfcManager.getTag();
-    const strings = (tag?.ndefMessage ?? []).map(recordToString).filter(Boolean) as string[];
-    const url = strings.find((s) => /^solana:/i.test(s.trim()));
-    if (!url) throw new Error(strings.length ? "That tag isn't a Solana Pay request." : "Empty tag.");
-    return url.trim();
-  } finally {
-    cancelScan();
-  }
+  const strings = await readNdefStrings("Hold near the other phone");
+  const url = strings.find((s) => /^solana:/i.test(s.trim()));
+  if (!url) throw new Error(strings.length ? "That tag isn't a Solana Pay request." : "Empty tag.");
+  return url.trim();
+}
+
+/**
+ * Wait for one tag and return the first `{...}`-looking JSON string on it —
+ * used for lib/transit/protocol.ts messages, which ride in an NDEF Text
+ * record rather than a URI record. Caller still runs it through
+ * decodeMessage to validate shape/version/expiry.
+ */
+export async function readTransitPayload(alertMessage = "Hold near the other phone"): Promise<string> {
+  const strings = await readNdefStrings(alertMessage);
+  const json = strings.find((s) => s.trim().startsWith("{"));
+  if (!json) throw new Error(strings.length ? "That tag isn't a transit message." : "Empty tag.");
+  return json.trim();
 }

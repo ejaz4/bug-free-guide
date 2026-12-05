@@ -2,6 +2,7 @@
 // Solana Pay URL over HCE, poll /api/confirm, celebrate, repeat.
 // If the API is unreachable, fall back to a manual amount (confirmed on-chain).
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder } from "expo-audio";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +20,7 @@ import { ApiUnreachableError, confirmPayment, getNextOrder } from "@/lib/merchan
 import { buildPaymentUrl, findByReference, newReference } from "@/lib/solana";
 import { addActivity, defaultCard, refreshBalances, useSettings } from "@/lib/store";
 import { usePoll } from "@/lib/usePoll";
+import { speak, transcribe } from "@/lib/voice";
 
 type Order = {
   id: string;
@@ -50,10 +52,31 @@ export default function Terminal() {
   const [showQr, setShowQr] = useState(false);
   const [manualAmount, setManualAmount] = useState("");
   const [manualNote, setManualNote] = useState("");
+  const [listening, setListening] = useState(false);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const done = useRef(new Set<string>()); // order ids already settled/expired
   const current = useRef<Order | null>(null);
 
   useEffect(() => () => void stopBroadcast(), []);
+
+  const startListening = async () => {
+    const { granted } = await requestRecordingPermissionsAsync();
+    if (!granted) return;
+    await recorder.prepareToRecordAsync();
+    recorder.record();
+    setListening(true);
+  };
+
+  const stopListening = async () => {
+    await recorder.stop();
+    setListening(false);
+    if (!recorder.uri) return;
+    const text = await transcribe(recorder.uri);
+    if (!text) return;
+    const amountMatch = text.match(/\d+(\.\d{1,2})?/);
+    if (amountMatch) setManualAmount(amountMatch[0]);
+    setManualNote(text);
+  };
 
 
   const charge = async (order: Order) => {
@@ -79,6 +102,7 @@ export default function Terminal() {
     if (result === "paid") {
       addActivity({ kind: "received", amount: order.amount, asset: "USDC", label: order.label ?? "Terminal sale", cardId: defaultCard()?.id, signature });
       setPhase({ name: "paid", order, payer });
+      speak(`Payment of ${formatMoney(order.amount, "USDC")} received.`);
       refreshBalances();
     } else {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
@@ -242,6 +266,11 @@ export default function Terminal() {
         </Text>
         <AmountInput value={manualAmount} onChangeText={setManualAmount} autoFocus />
         <Field label="Description (optional)" value={manualNote} onChangeText={setManualNote} placeholder="2× coffee" />
+        <Button
+          title={listening ? "Stop — transcribing…" : "🎤 Say the amount and item"}
+          variant="secondary"
+          onPress={listening ? stopListening : startListening}
+        />
       </>,
       <>
         <Button title={valid ? `Charge ${formatMoney(valid)}` : "Charge"} onPress={startManual} disabled={!valid} />

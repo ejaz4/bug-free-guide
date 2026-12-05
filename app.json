@@ -64,7 +64,9 @@
             "node_modules/@expo-google-fonts/momo-trust-sans/700Bold/MomoTrustSans_700Bold.ttf"
           ]
         }
-      ]
+      ],
+      "expo-audio",
+      "expo-asset"
     ],
     "backgroundColor": "#0B0B0F",
     "platforms": [

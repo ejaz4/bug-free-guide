@@ -20,6 +20,7 @@ import { takePendingPayUrl } from "@/lib/pendingPay";
 import { cancelScan, getNfcState, openNfcSettings, readSolanaUrl, type NfcState } from "@/lib/reader";
 import { assetOf, parsePaymentUrl, payUrl, type Asset, type ParsedPaymentUrl } from "@/lib/solana";
 import { addActivity, getSolUsd, refreshBalances, resetSelectionToDefault, selectedCard, useCards, usePrices, type CardMeta } from "@/lib/store";
+import { speak } from "@/lib/voice";
 
 type Req = ParsedPaymentUrl & { asset: Asset };
 type Phase =
@@ -119,6 +120,7 @@ export default function Pay() {
       const { signature } = await payUrl(req, { walletId: card.id, from: card.address });
       addActivity({ kind: "sent", amount: req.amount!, asset: req.asset, mint: req.splToken, usd: usdValue(req.amount, req.asset, getSolUsd()) ?? undefined, label: req.label ?? shortAddress(req.recipient), cardId: card.id, signature });
       setPhase({ name: "paid", req, signature, card });
+      speak(`Payment of ${formatMoney(req.amount, req.asset)} sent.`);
       resetSelectionToDefault(); // the default card is back in charge for the next payment
       refreshBalances();
     } catch (e: any) {
