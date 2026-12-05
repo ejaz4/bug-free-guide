@@ -53,7 +53,9 @@
             "usesCleartextTraffic": true
           }
         }
-      ]
+      ],
+      "expo-audio",
+      "expo-asset"
     ],
     "backgroundColor": "#0B0B0F",
     "platforms": [

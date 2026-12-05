@@ -23,6 +23,7 @@ import {
 import { explorerTxUrl } from "@/config";
 import { formatMoney, formatSol, formatUsdc, shortAddress } from "@/lib/format";
 import { takePendingPayUrl } from "@/lib/pendingPay";
+import { speak } from "@/lib/voice";
 import {
   cancelScan,
   getNfcState,
@@ -140,6 +141,7 @@ export default function Pay() {
         signature,
       });
       setPhase({ name: "paid", req, signature });
+      speak(`Payment of ${formatMoney(req.amount, req.asset)} sent.`);
       refreshWallet();
     } catch (e: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);

@@ -6,6 +6,8 @@
 //   GET  /                         -> tiny "till" page to create a bill of items
 //   POST /api/dev/order {terminalId?, items:[{name, price}] | amount, label?, message?}
 //   POST /api/dev/pay {reference}  -> mark paid now
+//   POST /api/tts {text}           -> audio/mpeg (ElevenLabs text-to-speech; 501 if no API key)
+//   POST /api/stt <audio bytes>    -> {text} (ElevenLabs speech-to-text; 501 if no API key)
 //
 // Orders auto-pay 8s after the first /api/confirm poll (set AUTO_PAY_MS=0 to disable)
 // and expire after 2 minutes.
@@ -13,8 +15,19 @@
 //   node scripts/mock-api.mjs                 (port 3000)
 //   MERCHANT_WALLET=<base58> PORT=3000 node scripts/mock-api.mjs
 //   adb reverse tcp:3000 tcp:3000
+//
+// Voice (optional): ELEVENLABS_API_KEY in .env (see `npx @elevenlabs/cli onboard init`).
+// The key stays on this machine — the app never sees it, only this server's /api/tts.
+import "dotenv/config";
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
+import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+
+// Pre-made voice usable on a free ElevenLabs plan ("George"). Voice-library
+// voices need a paid plan and 402 on a free one — don't swap this for one
+// without checking the account's plan first.
+const VOICE_ID = process.env.ELEVENLABS_VOICE_ID ?? "JBFqnCBsd6RMkjVDRZzb";
+const elevenlabs = process.env.ELEVENLABS_API_KEY ? new ElevenLabsClient() : null;
 
 const PORT = Number(process.env.PORT ?? 3000);
 const WALLET = process.env.MERCHANT_WALLET ?? "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
@@ -158,6 +171,35 @@ createServer(async (req, res) => {
       Object.assign(o, { status: "paid", signature: base58(randomBytes(64)), payer: base58(randomBytes(32)) });
       console.log(`[paid]  ${o.id} (manual)`);
       return json(res, 200, { status: o.status });
+    }
+    if (req.method === "POST" && url.pathname === "/api/tts") {
+      if (!elevenlabs) return json(res, 501, { error: "ELEVENLABS_API_KEY not set on this server" });
+      const { text } = await readBody(req);
+      if (typeof text !== "string" || !text.trim()) return json(res, 400, { error: "text is required" });
+      const stream = await elevenlabs.textToSpeech.convert(VOICE_ID, {
+        text: text.slice(0, 500),
+        modelId: "eleven_flash_v2_5",
+        outputFormat: "mp3_44100_128",
+      });
+      const chunks = [];
+      for await (const chunk of stream) chunks.push(chunk);
+      const audio = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+      res.writeHead(200, {
+        "content-type": "audio/mpeg",
+        "content-length": audio.length,
+        "access-control-allow-origin": "*",
+      });
+      return res.end(audio);
+    }
+    if (req.method === "POST" && url.pathname === "/api/stt") {
+      if (!elevenlabs) return json(res, 501, { error: "ELEVENLABS_API_KEY not set on this server" });
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const audio = Buffer.concat(chunks);
+      if (!audio.length) return json(res, 400, { error: "no audio in request body" });
+      const file = new File([audio], "clip.m4a", { type: req.headers["content-type"] || "audio/m4a" });
+      const result = await elevenlabs.speechToText.convert({ file, modelId: "scribe_v3" });
+      return json(res, 200, { text: result.text });
     }
     json(res, 404, { error: "not found" });
   } catch (e) {

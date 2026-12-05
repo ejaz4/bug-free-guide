@@ -22,6 +22,7 @@ import {
 } from "@/lib/solana";
 import { addActivity, refreshWallet, useSettings } from "@/lib/store";
 import { usePoll } from "@/lib/usePoll";
+import { speak } from "@/lib/voice";
 
 type Live = { url: string; amount: string; asset: Asset; reference: string; tapped: boolean; nfcError?: string };
 type Phase =
@@ -93,6 +94,7 @@ export default function Request() {
         signature: r.signature,
       });
       setPhase({ name: "paid", amount: live.amount, asset: live.asset, payer: r.payer });
+      speak(`Payment of ${formatMoney(live.amount, live.asset)} received.`);
       refreshWallet();
     },
     1000,
