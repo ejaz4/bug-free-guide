@@ -13,6 +13,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
+import { ContactlessMark } from "./ContactlessMark";
 import { colors } from "./ui";
 
 function Ring({ progress, size, color }: { progress: SharedValue<number>; size: number; color: string }) {
@@ -70,9 +71,7 @@ export function NfcPulse({ active = true, tapped = false, size = 120 }: { active
           justifyContent: "center",
         }}
       >
-        <View style={{ transform: [{ rotate: tapped ? "0deg" : "90deg" }] }}>
-          <Ionicons name={tapped ? "checkmark" : "wifi"} size={size * 0.45} color={tapped ? colors.onAccent : colors.accent} />
-        </View>
+        {tapped ? <Ionicons name="checkmark" size={size * 0.45} color={colors.onAccent} /> : <ContactlessMark size={size * 0.5} color={colors.accent} />}
       </View>
     </View>
   );

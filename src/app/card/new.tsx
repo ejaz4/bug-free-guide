@@ -1,9 +1,8 @@
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { CardArt } from "@/components/CardArt";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import { CardFace } from "@/components/WallCard";
 import { Button, Field, Screen, Status, colors, fonts, radius } from "@/components/ui";
 import { prepareWallet, type PreparedWallet } from "@/lib/solana";
 import { createCard, useCards } from "@/lib/store";
@@ -12,6 +11,7 @@ const SUGGESTIONS = ["Savings", "Bills", "Market stall", "Travel", "Treats"];
 
 export default function NewCard() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const { cards } = useCards();
   const [name, setName] = useState("");
   const [wallet, setWallet] = useState<PreparedWallet | null>(null);
@@ -39,25 +39,15 @@ export default function NewCard() {
 
   return (
     <Screen footer={<Button title="Create card" icon="add-circle-outline" onPress={create} loading={busy} disabled={!name.trim() || !wallet} />}>
-      <View style={{ aspectRatio: 1.6, borderRadius: radius.lg, overflow: "hidden", backgroundColor: colors.card }}>
-        {wallet ? <CardArt seed={wallet.address} /> : null}
-        <Svg style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "70%" }} width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="newScrim" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.bg} stopOpacity="0" />
-              <Stop offset="1" stopColor={colors.bg} stopOpacity="0.85" />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#newScrim)" />
-        </Svg>
-        <View style={{ position: "absolute", left: 18, right: 18, bottom: 14 }}>
-          <Text style={{ color: "#fff", fontFamily: fonts.displayBold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 }} numberOfLines={1}>
-            {name.trim() || "Name your card"}
-          </Text>
-          <Text style={{ color: "rgba(255,255,255,0.78)", fontFamily: fonts.semibold, fontSize: 13 }}>
-            Its own wallet. This artwork is made from its address.
-          </Text>
-        </View>
+      <View style={{ alignItems: "center", paddingTop: 8 }}>
+        {wallet ? (
+          <CardFace seed={wallet.address} name={name.trim() || "New card"} balance={{ sol: 0, usdc: 0 }} width={Math.min(340, width - 40)} />
+        ) : (
+          <View style={{ width: Math.min(340, width - 40), aspectRatio: 1.586, borderRadius: 18, backgroundColor: colors.card }} />
+        )}
+        <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 14, marginTop: 14, textAlign: "center" }}>
+          Each card is its own wallet. Its colours come from its address.
+        </Text>
       </View>
 
       <Field label="Name" value={name} onChangeText={setName} placeholder="Savings" autoFocus maxLength={24} returnKeyType="done" onSubmitEditing={() => name.trim() && create()} />

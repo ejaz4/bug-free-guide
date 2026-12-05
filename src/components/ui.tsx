@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Dimensions,
   Keyboard,
   Pressable,
   ScrollView,
@@ -75,7 +76,11 @@ type ScreenProps = {
 export function useKeyboardHeight() {
   const [height, setHeight] = useState(0);
   useEffect(() => {
-    const show = Keyboard.addListener("keyboardDidShow", (e) => setHeight(e.endCoordinates.height));
+    const show = Keyboard.addListener("keyboardDidShow", (e) => {
+      // Measure from the keyboard's top edge so suggestion strips are included.
+      const overlap = Dimensions.get("screen").height - e.endCoordinates.screenY;
+      setHeight(Math.max(e.endCoordinates.height, overlap));
+    });
     const hide = Keyboard.addListener("keyboardDidHide", () => setHeight(0));
     return () => {
       show.remove();

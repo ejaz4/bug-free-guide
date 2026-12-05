@@ -1,29 +1,35 @@
+// Card details, wallet-style: thumbnail, title, then a plain list of actions.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { Linking, Pressable, Switch, Text, View } from "react-native";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { CardArt } from "@/components/CardArt";
-import { Button, Field, Label, Screen, colors, fonts, radius, type } from "@/components/ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ContactlessMark } from "@/components/ContactlessMark";
+import { CardFace } from "@/components/WallCard";
+import { colors, fonts, radius } from "@/components/ui";
 import { explorerAddressUrl } from "@/config";
 import { formatSol, formatUsdc } from "@/lib/format";
-import { renameCard, setDefaultCard, useCards } from "@/lib/store";
+import { renameCard, selectCard, setDefaultCard, useCards } from "@/lib/store";
 
 export default function CardDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { cards, defaultId, balances } = useCards();
   const card = cards.find((c) => c.id === id);
   const [name, setName] = useState(card?.name ?? "");
+  const [renaming, setRenaming] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState(false);
 
   if (!card) {
     return (
-      <Screen>
-        <Text style={[type.body, { color: colors.muted }]}>This card doesn't exist any more.</Text>
-      </Screen>
+      <View style={{ flex: 1, backgroundColor: colors.bg, padding: 20 }}>
+        <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 16 }}>This card doesn't exist any more.</Text>
+      </View>
     );
   }
 
@@ -38,50 +44,20 @@ export default function CardDetail() {
   };
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: card.name }} />
-      <View style={{ aspectRatio: 1.6, borderRadius: radius.lg, overflow: "hidden" }}>
-        <CardArt seed={card.address} />
-        <Svg style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "70%" }} width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="detailScrim" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={colors.bg} stopOpacity="0" />
-              <Stop offset="1" stopColor={colors.bg} stopOpacity="0.85" />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#detailScrim)" />
-        </Svg>
-        <View style={{ position: "absolute", left: 18, bottom: 14 }}>
-          <Text style={{ color: "#fff", fontFamily: fonts.display, fontSize: 44, lineHeight: 50, letterSpacing: -1.2 }}>
-            {b ? `£${formatUsdc(b.usdc)}` : "£—"}
-          </Text>
-          <Text style={{ color: "#fff", opacity: 0.85, fontFamily: fonts.semibold, fontSize: 14 }}>{b ? `${formatSol(b.sol)} SOL for fees` : "…"}</Text>
-        </View>
-      </View>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
+      <Stack.Screen options={{ title: "" }} />
 
-      <Field
-        label="Card name"
-        value={name}
-        onChangeText={setName}
-        onEndEditing={() => renameCard(card.id, name)}
-        returnKeyType="done"
-        maxLength={24}
-      />
+      <CardFace seed={card.address} width={112} variant="thumb" />
+      <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 28, marginTop: 16 }}>
+        {card.name} •••• {card.address.slice(-4)}
+      </Text>
+      <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 15, marginTop: 4 }}>
+        {b ? `£${formatUsdc(b.usdc)} · ${formatSol(b.sol)} SOL for fees` : "…"}
+      </Text>
 
-      <Pressable
-        onPress={() => !isDefault && setDefaultCard(card.id)}
-        style={{ backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, flexDirection: "row", alignItems: "center", gap: 14 }}
-        accessibilityRole="switch"
-        accessibilityState={{ checked: isDefault }}
-      >
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ color: colors.text, fontFamily: fonts.bold, fontSize: 17 }}>Default card</Text>
-          <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 14, lineHeight: 19 }}>
-            {isDefault
-              ? "Always selected when you pay. Pick another card here to change it."
-              : "Make this the card that's selected whenever you pay."}
-          </Text>
-        </View>
+      <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 16 }} />
+
+      <Row icon={<ContactlessMark size={22} color={colors.muted} />} label="Default for contactless" onPress={() => !isDefault && setDefaultCard(card.id)}>
         <Switch
           value={isDefault}
           disabled={isDefault}
@@ -91,36 +67,86 @@ export default function CardDetail() {
           trackColor={{ true: colors.accent, false: colors.line }}
           thumbColor={isDefault ? colors.onAccent : colors.muted}
         />
-      </Pressable>
+      </Row>
 
-      <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, gap: 14 }}>
-        <Label>Receive to this card</Label>
-        <View style={{ flexDirection: "row", gap: 16, alignItems: "center" }}>
-          <View style={{ backgroundColor: "#fff", padding: 10, borderRadius: radius.md }}>
-            <QRCode value={`solana:${card.address}`} size={104} />
-          </View>
-          <Text selectable style={[type.mono, { color: colors.text, flex: 1, fontSize: 13, lineHeight: 20 }]}>
-            {card.address}
-          </Text>
-        </View>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <Button title={copied ? "Copied" : "Copy address"} icon={copied ? "checkmark" : "copy-outline"} variant="secondary" onPress={copy} style={{ flex: 1, minHeight: 52 }} />
-          <Button
-            title="Explorer"
-            icon="open-outline"
-            variant="ghost"
-            onPress={() => Linking.openURL(explorerAddressUrl(card.address))}
-            style={{ flex: 1, minHeight: 52 }}
+      {renaming ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 16, minHeight: 56 }}>
+          <Ionicons name="pencil-outline" size={22} color={colors.muted} />
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            autoFocus
+            maxLength={24}
+            returnKeyType="done"
+            selectionColor={colors.accent}
+            cursorColor={colors.accent}
+            onEndEditing={() => {
+              renameCard(card.id, name);
+              setRenaming(false);
+            }}
+            style={{ flex: 1, color: colors.text, fontFamily: fonts.medium, fontSize: 16, borderBottomWidth: 2, borderBottomColor: colors.accent, paddingVertical: 6 }}
           />
         </View>
-      </View>
+      ) : (
+        <Row icon="pencil-outline" label="Rename card" onPress={() => setRenaming(true)} />
+      )}
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 4 }}>
-        <Ionicons name="shield-checkmark-outline" size={16} color={colors.faint} />
-        <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, flex: 1 }}>
-          Its key never leaves this phone. Devnet demo money only.
+      <Row
+        icon="arrow-down"
+        label="Request money to this card"
+        onPress={() => {
+          selectCard(card.id);
+          router.push("/request");
+        }}
+      />
+      <Row icon="qr-code-outline" label={showQr ? "Hide QR code" : "Show QR code"} onPress={() => setShowQr((v) => !v)} />
+      {showQr ? (
+        <View style={{ alignItems: "center", paddingVertical: 12 }}>
+          <View style={{ backgroundColor: "#fff", padding: 14, borderRadius: radius.md }}>
+            <QRCode value={`solana:${card.address}`} size={180} />
+          </View>
+        </View>
+      ) : null}
+      <Row icon={copied ? "checkmark" : "copy-outline"} label={copied ? "Address copied" : "Copy address"} onPress={copy} />
+      <Row icon="open-outline" label="View on Solana Explorer" onPress={() => Linking.openURL(explorerAddressUrl(card.address))} />
+
+      <View style={{ height: 1, backgroundColor: colors.line, marginVertical: 16 }} />
+      <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, lineHeight: 19 }}>
+        Wallet address{"\n"}
+        <Text selectable style={{ fontFamily: "monospace", color: colors.muted }}>
+          {card.address}
         </Text>
+      </Text>
+      <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, marginTop: 12 }}>
+        The key never leaves this phone. Devnet demo money only.
+      </Text>
+    </ScrollView>
+  );
+}
+
+function Row({
+  icon,
+  label,
+  onPress,
+  children,
+}: {
+  icon: ComponentProps<typeof Ionicons>["name"] | ReactNode;
+  label: string;
+  onPress?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      android_ripple={{ color: "rgba(255,255,255,0.06)" }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 16, minHeight: 56, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 12 }}
+    >
+      <View style={{ width: 24, alignItems: "center" }}>
+        {typeof icon === "string" ? <Ionicons name={icon as ComponentProps<typeof Ionicons>["name"]} size={22} color={colors.muted} /> : icon}
       </View>
-    </Screen>
+      <Text style={{ flex: 1, color: colors.text, fontFamily: fonts.medium, fontSize: 16 }}>{label}</Text>
+      {children}
+    </Pressable>
   );
 }

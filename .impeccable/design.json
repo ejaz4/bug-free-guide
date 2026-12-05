@@ -1,0 +1,502 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T13:03:04+00:00",
+  "title": "Design System: Solana Swipe",
+  "extensions": {
+    "colorMeta": {
+      "surface-base": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#121116",
+        "tonalRamp": [
+          "#252329",
+          "#3C3A45",
+          "#545063",
+          "#716B8A",
+          "#928DA5",
+          "#B4B1BE",
+          "#D4D3D9",
+          "#F2F1F3"
+        ]
+      },
+      "surface-container": {
+        "role": "neutral",
+        "displayName": "Container",
+        "canonical": "#1C1B21",
+        "tonalRamp": [
+          "#252428",
+          "#3D3B44",
+          "#545261",
+          "#726E86",
+          "#9390A2",
+          "#B4B2BD",
+          "#D5D4D9",
+          "#F2F2F3"
+        ]
+      },
+      "surface-raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#27262D",
+        "tonalRamp": [
+          "#252428",
+          "#3D3C44",
+          "#55535F",
+          "#737084",
+          "#9491A1",
+          "#B4B3BC",
+          "#D5D4D8",
+          "#F2F2F3"
+        ]
+      },
+      "outline": {
+        "role": "neutral",
+        "displayName": "Outline",
+        "canonical": "#36343D",
+        "tonalRamp": [
+          "#252428",
+          "#3E3C43",
+          "#56535F",
+          "#757184",
+          "#9592A0",
+          "#B5B3BC",
+          "#D5D4D8",
+          "#F2F2F3"
+        ]
+      },
+      "on-surface": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "#ECE9F1",
+        "tonalRamp": [
+          "#25212B",
+          "#3D364A",
+          "#55496A",
+          "#746095",
+          "#9485AD",
+          "#B5ACC3",
+          "#D5D1DC",
+          "#F2F1F4"
+        ]
+      },
+      "on-surface-muted": {
+        "role": "neutral",
+        "displayName": "Muted Lilac-Grey",
+        "canonical": "#ADA9B8",
+        "tonalRamp": [
+          "#252428",
+          "#3E3B44",
+          "#565260",
+          "#756F86",
+          "#9590A2",
+          "#B5B3BD",
+          "#D5D4D9",
+          "#F2F2F3"
+        ]
+      },
+      "on-surface-faint": {
+        "role": "neutral",
+        "displayName": "Faint",
+        "canonical": "#8A8694",
+        "tonalRamp": [
+          "#262528",
+          "#3F3D42",
+          "#57555E",
+          "#777382",
+          "#97939F",
+          "#B6B4BB",
+          "#D6D5D8",
+          "#F2F2F3"
+        ]
+      },
+      "solana-green": {
+        "role": "primary",
+        "displayName": "Solana Green",
+        "canonical": "#14F195",
+        "tonalRamp": [
+          "#133A2A",
+          "#186746",
+          "#189A64",
+          "#10E48C",
+          "#49E9A6",
+          "#89E6BF",
+          "#C1ECDA",
+          "#EDF7F3"
+        ]
+      },
+      "on-green": {
+        "role": "primary",
+        "displayName": "Deep Green Ink",
+        "canonical": "#04140C",
+        "tonalRamp": [
+          "#173526",
+          "#225E40",
+          "#288A59",
+          "#2BCA7A",
+          "#5DD599",
+          "#95DBB8",
+          "#C6E6D6",
+          "#EEF6F2"
+        ]
+      },
+      "green-wash": {
+        "role": "primary",
+        "displayName": "Green Wash",
+        "canonical": "rgba(20,241,149,0.12)"
+      },
+      "tonal-purple": {
+        "role": "secondary",
+        "displayName": "Tonal Plum",
+        "canonical": "#2A2338",
+        "tonalRamp": [
+          "#25212B",
+          "#3C354A",
+          "#54486A",
+          "#715F96",
+          "#9284AE",
+          "#B4ABC4",
+          "#D4D1DC",
+          "#F2F1F4"
+        ]
+      },
+      "on-tonal": {
+        "role": "secondary",
+        "displayName": "Lavender Ink",
+        "canonical": "#E6DAFF",
+        "tonalRamp": [
+          "#1E103C",
+          "#30136C",
+          "#4010A2",
+          "#5003F2",
+          "#793FF3",
+          "#A583EC",
+          "#CEBEEE",
+          "#F0ECF8"
+        ]
+      },
+      "solana-purple": {
+        "role": "secondary",
+        "displayName": "Solana Purple",
+        "canonical": "#9945FF",
+        "tonalRamp": [
+          "#24103C",
+          "#3B136C",
+          "#5210A2",
+          "#6F03F2",
+          "#903FF3",
+          "#B383EC",
+          "#D4BEEE",
+          "#F2ECF8"
+        ]
+      },
+      "danger": {
+        "role": "error",
+        "displayName": "Alarm Pink",
+        "canonical": "#FF6B81",
+        "tonalRamp": [
+          "#3C1017",
+          "#6C1320",
+          "#A21026",
+          "#F20326",
+          "#F33F5A",
+          "#EC8393",
+          "#EEBEC5",
+          "#F8ECEE"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display-counter": {
+        "displayName": "Display Counter",
+        "purpose": "Merchant terminal amount, read across a counter."
+      },
+      "display-entry": {
+        "displayName": "Display Entry",
+        "purpose": "Amount being typed."
+      },
+      "display-amount": {
+        "displayName": "Display Amount",
+        "purpose": "Pay sheet and Receive request amount."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Paid amount and hero figures."
+      },
+      "card-balance": {
+        "displayName": "Card Balance",
+        "purpose": "Balance on a card face."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Screen-level headings inside content."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "App-bar name, header titles, payee in the sheet."
+      },
+      "title-sm": {
+        "displayName": "Title Small",
+        "purpose": "Card names, section headings, Ready to Pay line."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and subtitles."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Second lines and meta."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Pill labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Wallet addresses and raw payloads only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-lift",
+        "value": "0 6px 12px rgba(0,0,0,0.35)",
+        "purpose": "Wallet cards in the carousel only (Android elevation 6)."
+      },
+      {
+        "name": "scrim",
+        "value": "rgba(0,0,0,0.65)",
+        "purpose": "Backdrop behind the pay sheet."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "Easing.out(Easing.exp) ≈ cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Paid check draw (380ms), text rise (420ms), mini-card slide (520ms)."
+      },
+      {
+        "name": "carousel-recede",
+        "value": "scale 1→0.94, opacity 1→0.55, scroll-linked",
+        "purpose": "Wallet cards as they leave the centre."
+      },
+      {
+        "name": "reader-breathe",
+        "value": "opacity 1↔0.45, 1100ms each way, ease-in-out quad, repeat",
+        "purpose": "Contactless mark while the NFC reader is live."
+      },
+      {
+        "name": "paid-spring",
+        "value": "spring damping 13, stiffness 180, mass 0.7",
+        "purpose": "Paid circle scale-in (0.5→1)."
+      },
+      {
+        "name": "paid-ring",
+        "value": "scale 1→1.8, opacity 0.5→0, 900ms ease-out quad, 220ms delay",
+        "purpose": "Ring burst behind the Paid check."
+      },
+      {
+        "name": "swipe-return",
+        "value": "spring damping 18; complete at 85% with 120ms timing",
+        "purpose": "Swipe-to-pay knob snap-back and completion."
+      },
+      {
+        "name": "nfc-pulse",
+        "value": "three rings, scale 1→1.9, opacity 0.45→0, 1800ms (900ms tapped), staggered thirds",
+        "purpose": "Merchant terminal waiting for a tap."
+      },
+      {
+        "name": "haptics",
+        "value": "selection on card pick; heavy impact on swipe complete; success notification + heavy at 480ms on Paid",
+        "purpose": "Physical confirmation of payment moments."
+      }
+    ],
+    "cardFacePalettes": [
+      [
+        "#7B3FE4",
+        "#14C98A"
+      ],
+      [
+        "#5B2BD9",
+        "#9945FF"
+      ],
+      [
+        "#0F8F6A",
+        "#14F195"
+      ],
+      [
+        "#2A3BD6",
+        "#00B8E6"
+      ],
+      [
+        "#A01FD6",
+        "#E04FBF"
+      ],
+      [
+        "#2E2A3A",
+        "#6B5A8E"
+      ]
+    ],
+    "brandGradient": [
+      "#9945FF",
+      "#14F195"
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "single column; carousel card width = screen − 64dp"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solana-green pill; the one primary action on a screen.",
+      "html": "<button class=\"ds-btn-primary\">Create card</button>",
+      "css": ".ds-btn-primary{min-height:56px;padding:0 24px;border:none;border-radius:999px;background:#14F195;color:#04140C;font:600 16px/1 'Momo Trust Sans', system-ui, sans-serif;letter-spacing:.1px;cursor:pointer;transition:filter .15s,transform .15s} .ds-btn-primary:hover{filter:brightness(.94)} .ds-btn-primary:active{transform:scale(.98);filter:brightness(.88)} .ds-btn-primary:focus-visible{outline:none;filter:brightness(.9)} .ds-btn-primary:disabled{opacity:.4}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Tonal plum pill with lavender ink for secondary actions (Receive, Merchant).",
+      "html": "<button class=\"ds-btn-secondary\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5v14M5 12l7 7 7-7\"/></svg><span>Receive</span></button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;gap:8px;min-height:56px;padding:0 24px;border:none;border-radius:999px;background:#2A2338;color:#E6DAFF;font:600 16px/1 'Momo Trust Sans', system-ui, sans-serif;letter-spacing:.1px;cursor:pointer;transition:background .15s} .ds-btn-secondary:hover{background:#332A44} .ds-btn-secondary:active{background:#3B3150} .ds-btn-secondary:focus-visible{outline:none;background:#332A44}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Transparent pill with an outline stroke for lesser actions.",
+      "html": "<button class=\"ds-btn-ghost\">Show QR code</button>",
+      "css": ".ds-btn-ghost{min-height:56px;padding:0 24px;border:1px solid #36343D;border-radius:999px;background:transparent;color:#ECE9F1;font:600 16px/1 'Momo Trust Sans', system-ui, sans-serif;cursor:pointer;transition:background .15s} .ds-btn-ghost:hover{background:rgba(255,255,255,.06)} .ds-btn-ghost:active,.ds-btn-ghost:focus-visible{outline:none;background:rgba(255,255,255,.12)}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Container field with outline stroke; focus shows only a green caret.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Name</span><input class=\"ds-input\" placeholder=\"Savings\"/><span class=\"ds-field-hint\">You can rename it later.</span></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:8px;font-family:'Momo Trust Sans', system-ui, sans-serif} .ds-field-label{font:500 13px 'Momo Trust Sans', system-ui, sans-serif;letter-spacing:.2px;color:#ADA9B8} .ds-input{background:#1C1B21;border:1px solid #36343D;border-radius:14px;padding:15px 16px;font:500 17px 'Momo Trust Sans', system-ui, sans-serif;color:#ECE9F1;caret-color:#14F195;outline:none} .ds-input::placeholder{color:#8A8694} .ds-input::selection{background:rgba(20,241,149,.3)} .ds-field-hint{font:400 13px 'Momo Trust Sans', system-ui, sans-serif;color:#8A8694}"
+    },
+    {
+      "name": "Name Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "44dp pill suggestion; selected turns green over a green wash.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-on\">Everyday</button><button class=\"ds-chip\">Savings</button><button class=\"ds-chip\">Travel</button></div>",
+      "css": ".ds-chips{display:flex;gap:8px;flex-wrap:wrap} .ds-chip{min-height:44px;padding:0 16px;border-radius:999px;background:#1C1B21;border:1.5px solid #36343D;color:#ECE9F1;font:700 15px 'Momo Trust Sans', system-ui, sans-serif;cursor:pointer;transition:opacity .15s,border-color .15s} .ds-chip:hover{border-color:#4A4753} .ds-chip:active{opacity:.7} .ds-chip:focus-visible{outline:none;border-color:#ADA9B8} .ds-chip-on{background:rgba(20,241,149,.12);border-color:#14F195;color:#14F195}"
+    },
+    {
+      "name": "Wallet Card",
+      "kind": "card",
+      "refersTo": "wallet-card",
+      "description": "ID-1 card with a Solana-family gradient face, one bloom, and white type.",
+      "html": "<div class=\"ds-wcard\"><div class=\"ds-wcard-top\"><span>Everyday</span><span class=\"ds-wcard-nfc\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M8.5 16.5a6 6 0 0 0 0-9\"/><path d=\"M12.5 19.5a10 10 0 0 0 0-15\"/><path d=\"M4.5 13.5a2 2 0 0 0 0-3\"/></svg></span></div><div class=\"ds-wcard-bot\"><span class=\"ds-wcard-bal\">£427.49</span><span class=\"ds-wcard-l4\">•• 92Az</span></div></div>",
+      "css": ".ds-wcard{position:relative;width:300px;aspect-ratio:1.586;border-radius:18px;overflow:hidden;color:#fff;font-family:'Momo Trust Sans', system-ui, sans-serif;background:radial-gradient(circle at 82% 18%,rgba(255,255,255,.32),rgba(255,255,255,0) 55%),linear-gradient(135deg,rgba(255,255,255,.10),rgba(255,255,255,0) 45%,rgba(0,0,0,.18)),linear-gradient(45deg,#7B3FE4,#14C98A);box-shadow:0 6px 12px rgba(0,0,0,.35);transition:transform .25s cubic-bezier(.16,1,.3,1),opacity .25s} .ds-wcard:hover{transform:scale(1.01)} .ds-wcard:active{transform:scale(.97)} .ds-wcard-top{position:absolute;top:18px;left:20px;right:18px;display:flex;justify-content:space-between;align-items:center;font:600 18px 'Momo Trust Sans', system-ui, sans-serif} .ds-wcard-nfc{color:rgba(255,255,255,.85);display:flex} .ds-wcard-bot{position:absolute;left:20px;right:20px;bottom:16px;display:flex;justify-content:space-between;align-items:flex-end} .ds-wcard-bal{font:700 30px 'Momo Trust Sans', system-ui, sans-serif;letter-spacing:-.6px} .ds-wcard-l4{font:500 13px 'Momo Trust Sans', system-ui, sans-serif;color:rgba(255,255,255,.8);margin-bottom:5px}"
+    },
+    {
+      "name": "Ready to Pay",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Breathing contactless mark under the centred card; the reader is armed, no button.",
+      "html": "<div class=\"ds-ready\"><span class=\"ds-ready-mark\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><path d=\"M8.5 16.5a6 6 0 0 0 0-9\"/><path d=\"M12.5 19.5a10 10 0 0 0 0-15\"/><path d=\"M4.5 13.5a2 2 0 0 0 0-3\"/></svg></span><span class=\"ds-ready-title\">Hold near reader to pay</span><span class=\"ds-ready-sub\">Everyday · Default card</span></div>",
+      "css": ".ds-ready{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;font-family:'Momo Trust Sans', system-ui, sans-serif} .ds-ready-mark{color:#14F195;display:flex;transform:scale(1.7);margin-bottom:10px;animation:ds-breathe 2.2s ease-in-out infinite} .ds-ready-title{font:600 18px 'Momo Trust Sans', system-ui, sans-serif;color:#ECE9F1} .ds-ready-sub{font:400 14px 'Momo Trust Sans', system-ui, sans-serif;color:#ADA9B8} @keyframes ds-breathe{50%{opacity:.45}} @media (prefers-reduced-motion:reduce){.ds-ready-mark{animation:none}}"
+    },
+    {
+      "name": "Swipe to Pay",
+      "kind": "custom",
+      "refersTo": "swipe-track",
+      "description": "Raised pill track with a green knob; the only way to send money.",
+      "html": "<div class=\"ds-swipe\"><div class=\"ds-swipe-fill\"></div><span class=\"ds-swipe-label\">Swipe to pay £4.50</span><button class=\"ds-swipe-knob\" aria-label=\"Swipe to pay\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M12 5l7 7-7 7\"/></svg></button></div>",
+      "css": ".ds-swipe{position:relative;height:76px;width:340px;border-radius:38px;background:#27262D;display:flex;align-items:center;overflow:hidden;font-family:'Momo Trust Sans', system-ui, sans-serif} .ds-swipe-fill{position:absolute;left:0;top:0;bottom:0;width:70px;border-radius:999px;background:rgba(20,241,149,.12);transition:width .3s cubic-bezier(.16,1,.3,1)} .ds-swipe-label{position:absolute;left:0;right:0;text-align:center;padding-left:32px;font:700 17px 'Momo Trust Sans', system-ui, sans-serif;color:#ECE9F1;transition:opacity .2s} .ds-swipe-knob{position:relative;width:64px;height:64px;margin-left:6px;border:none;border-radius:50%;background:#14F195;color:#04140C;display:flex;align-items:center;justify-content:center;cursor:grab;transition:transform .3s cubic-bezier(.16,1,.3,1)} .ds-swipe:hover .ds-swipe-knob,.ds-swipe-knob:focus-visible{outline:none;transform:translateX(24px)} .ds-swipe:hover .ds-swipe-fill{width:94px} .ds-swipe:hover .ds-swipe-label{opacity:.6}"
+    },
+    {
+      "name": "Card Picker Thumb",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Small card in the Pay-with row; selected carries a green check, others 50%.",
+      "html": "<div class=\"ds-pick\"><button class=\"ds-thumb ds-thumb-on\"><span class=\"ds-thumb-face\"><span class=\"ds-thumb-check\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5l4.5 4.5L19 7\"/></svg></span></span><span class=\"ds-thumb-name\">Everyday</span><span class=\"ds-thumb-meta\">£427.49 · Default</span></button><button class=\"ds-thumb\"><span class=\"ds-thumb-face ds-face-b\"></span><span class=\"ds-thumb-name\">Travel</span><span class=\"ds-thumb-meta\">£52.10</span></button></div>",
+      "css": ".ds-pick{display:flex;gap:12px;font-family:'Momo Trust Sans', system-ui, sans-serif} .ds-thumb{width:128px;padding:0;border:none;background:none;text-align:left;opacity:.5;cursor:pointer;transition:opacity .2s} .ds-thumb:hover,.ds-thumb:focus-visible{outline:none;opacity:.75} .ds-thumb-on,.ds-thumb-on:hover{opacity:1} .ds-thumb-face{position:relative;display:block;height:81px;border-radius:12px;background:radial-gradient(circle at 80% 20%,rgba(255,255,255,.3),transparent 55%),linear-gradient(45deg,#7B3FE4,#14C98A)} .ds-face-b{background:radial-gradient(circle at 80% 20%,rgba(255,255,255,.3),transparent 55%),linear-gradient(45deg,#2A3BD6,#00B8E6)} .ds-thumb-check{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:#14F195;color:#04140C;display:flex;align-items:center;justify-content:center} .ds-thumb-name{display:block;padding:8px 2px 0;font:600 14px 'Momo Trust Sans', system-ui, sans-serif;color:#ECE9F1} .ds-thumb-meta{display:block;padding:0 2px;font:400 12px 'Momo Trust Sans', system-ui, sans-serif;color:#ADA9B8}"
+    },
+    {
+      "name": "Status Panel",
+      "kind": "custom",
+      "refersTo": "status",
+      "description": "Centred message panel; error tone turns stroke, icon and text pink.",
+      "html": "<div class=\"ds-status ds-status-err\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z\"/></svg><span>This order expired before it was paid.</span></div>",
+      "css": ".ds-status{display:flex;align-items:center;justify-content:center;gap:12px;padding:16px;border-radius:14px;background:#1C1B21;border:1.5px solid #36343D;color:#ECE9F1;font:600 16px 'Momo Trust Sans', system-ui, sans-serif;text-align:center} .ds-status-err{border-color:#FF6B81;color:#FF6B81}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Card in Your Hand",
+    "overview": "Solana Swipe behaves like a phone wallet, not a crypto app. Home is one centred card at a time, the size of a real bank card (ID-1, 1.586:1), with roughly 20dp of each neighbour showing so you know there is more to swipe to. Under it the reader is already armed: a contactless mark and \"Hold near reader to pay\". There is nothing to press to pay. Everything else on the screen (two tonal pills, an activity list, a devnet note) waits quietly below.\n\nThe world is a dark Material 3 tonal stack lit by one colour. Solana green means \"this acts\" or \"this succeeded\"; purple, in its quiet tonal-container form, carries every secondary action. The colour lives on the card faces: smooth Solana-family gradients with one soft light bloom, no illustration, no pattern. One type family, Momo Trust Sans, runs from 80px counter amounts down to 13px labels. Big money figures are tight and heavy. Everything else is plain and friendly.\n\nDensity is low and the rhythm is calm. Pills are 56dp tall, list rows 72dp, sheets rise from the bottom with a 28dp top radius. Motion is physical and short: cards ease back as they leave the centre, the contactless mark breathes while the reader is live, and Paid springs a green check that draws itself.",
+    "keyCharacteristics": [
+      "One centred ID-1 card, neighbours peeking, page dots under it.",
+      "Dark tonal surfaces (#121116 → #1C1B21 → #27262D), no borders except on inputs, ghost buttons and the add-card tile.",
+      "Solana green is the only action and success colour; tonal purple carries secondary actions.",
+      "Card faces are two-stop Solana-family gradients with one soft bloom.",
+      "Momo Trust Sans everywhere; Ionicons for every icon.",
+      "Fully rounded pills for actions; generous card and sheet radii."
+    ],
+    "rules": [
+      {
+        "name": "The One Green Rule",
+        "body": "Solana green marks the thing that acts or the thing that succeeded. If it isn't tappable, live, selected or paid, it isn't green.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tonal Secondary Rule",
+        "body": "Secondary actions are tonal plum pills with lavender ink. Never a second saturated colour, never purple as a solid button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Colour Lives on the Card Rule",
+        "body": "Chrome stays dark and neutral; the gradients belong to card faces and the brand mark.",
+        "section": "colors"
+      },
+      {
+        "name": "The Heavy Money Rule",
+        "body": "Amounts are the only text at 700 with tight negative tracking. Use tabular figures in lists.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Labels, buttons and headings are sentence case. Tracked uppercase is not part of the type system.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tonal Step Rule",
+        "body": "To separate a surface, move it one tonal step up. Don't add a border or a shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Only Cards Float Rule",
+        "body": "Only wallet cards cast a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep one centred card on Home, sized screen − 64dp, with neighbours peeking and page dots below.",
+      "Do keep the reader armed on Home and say \"Hold near reader to pay\"; confirm every payment with Swipe to Pay.",
+      "Do use Solana green (#14F195) only for actions, live state, selection and success, with deep green ink (#04140C) on it.",
+      "Do use tonal plum pills for secondary actions.",
+      "Do separate surfaces by tonal step (#121116 → #1C1B21 → #27262D).",
+      "Do set money in Momo Trust Sans 700 with negative tracking, and every other line in sentence case.",
+      "Do draw every icon from Ionicons; the contactless mark is \"wifi\" rotated 90°."
+    ],
+    "donts": [
+      "Don't add a \"Pay with…\" or \"Pay\" button on Home; holding the phone near a reader is the action.",
+      "Don't add focus rings, glows, or outlines to show selection; use the green check, opacity and scale.",
+      "Don't put illustration, pattern or texture on card faces; one gradient, one bloom, one sheen.",
+      "Don't use purple as a solid button fill or introduce a second saturated UI colour.",
+      "Don't add shadows to anything except wallet cards.",
+      "Don't use tracked uppercase eyebrows or labels.",
+      "Don't use a second typeface for display; Momo Trust Sans carries every size."
+    ]
+  }
+}

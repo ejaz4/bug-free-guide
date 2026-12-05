@@ -48,12 +48,14 @@ export default function Pay() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [camPermission, requestCamPermission] = useCameraPermissions();
   const qrLock = useRef(false);
+  const [showDetails, setShowDetails] = useState(false);
 
   const handleRaw = useCallback((raw: string) => {
     try {
       const req = toRequest(raw);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setScanError(null);
+      setShowDetails(false);
       setPhase({ name: "confirm", req, attempt: 0 });
     } catch (e: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -170,7 +172,7 @@ export default function Pay() {
               </Text>
             </View>
           </View>
-          <CardPicker label="Paying with" />
+          <CardPicker label="Card" />
         </>
       ) : (
         <View style={{ flex: 1, gap: 16 }}>
@@ -201,7 +203,7 @@ export default function Pay() {
               <Button title="Allow camera" icon="camera-outline" onPress={requestCamPermission} />
             </View>
           )}
-          <CardPicker label="Paying with" />
+          <CardPicker label="Card" />
         </View>
       )}
 
@@ -236,19 +238,29 @@ export default function Pay() {
                 ) : null}
               </View>
 
-              <CardPicker label="Pay with" disabled={confirm.paying} />
+              <CardPicker label="Card" disabled={confirm.paying} />
 
-              <View style={{ backgroundColor: colors.raised, borderRadius: radius.md, padding: 14, gap: 10 }}>
-                <Row label="To" value={shortAddress(confirm.req.recipient, 6)} mono />
-                <Row label="Asset" value={`${confirm.req.asset} · Solana devnet`} />
-                {confirm.req.memo ? <Row label="Order" value={confirm.req.memo} /> : null}
-                {balances ? (
-                  <Row
-                    label={`${card?.name ?? "Card"} balance`}
-                    value={confirm.req.asset === "SOL" ? `${formatSol(balances.sol)} SOL` : `£${formatUsdc(balances.usdc)}`}
-                  />
-                ) : null}
-              </View>
+              <Pressable
+                onPress={() => setShowDetails((v) => !v)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showDetails }}
+                style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 }}
+              >
+                <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 14 }}>
+                  {confirm.req.asset === "SOL" ? "SOL" : "Demo money"} · Solana devnet
+                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <Text style={{ color: colors.muted, fontFamily: fonts.medium, fontSize: 14 }}>Details</Text>
+                  <Ionicons name={showDetails ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
+                </View>
+              </Pressable>
+              {showDetails ? (
+                <View style={{ backgroundColor: colors.raised, borderRadius: radius.md, padding: 14, gap: 10, marginTop: -8 }}>
+                  <Row label="To" value={shortAddress(confirm.req.recipient, 6)} mono />
+                  <Row label="Asset" value={confirm.req.asset} />
+                  {confirm.req.memo ? <Row label="Order" value={confirm.req.memo} /> : null}
+                </View>
+              ) : null}
 
               {confirm.error ? <Status tone="error" text={confirm.error} /> : null}
 

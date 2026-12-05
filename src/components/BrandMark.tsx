@@ -1,6 +1,6 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { ContactlessMark } from "./ContactlessMark";
 import { colors, solanaGradient } from "./ui";
 
 /** App mark: a Solana-gradient tile carrying the contactless symbol. */
@@ -16,8 +16,8 @@ export function BrandMark({ size = 32 }: { size?: number }) {
         </Defs>
         <Rect width={size} height={size} rx={size * 0.3} fill="url(#brandmark)" />
       </Svg>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", transform: [{ rotate: "90deg" }] }}>
-        <Ionicons name="wifi" size={size * 0.62} color={colors.onAccent} />
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+        <ContactlessMark size={size * 0.7} color={colors.onAccent} />
       </View>
     </View>
   );

@@ -9,8 +9,8 @@ import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrandMark } from "@/components/BrandMark";
 import { ReadyToPay } from "@/components/ReadyToPay";
-import { CARD_RATIO, NewCardTile, WallCard } from "@/components/WallCard";
-import { Button, colors, fonts } from "@/components/ui";
+import { CARD_RATIO, WallCard } from "@/components/WallCard";
+import { colors, fonts } from "@/components/ui";
 import { formatMoney, timeAgo } from "@/lib/format";
 import { setPendingPayUrl } from "@/lib/pendingPay";
 import { cancelScan, getNfcState, openNfcSettings, readSolanaUrl, type NfcState } from "@/lib/reader";
@@ -19,7 +19,6 @@ import { cardById, loadCards, refreshBalances, selectCard, useActivity, useCards
 
 const GAP = 12;
 const PEEK = 20; // visible edge of the previous / next card
-type Item = CardMeta | { id: "__new" };
 
 export default function Home() {
   const router = useRouter();
@@ -28,15 +27,13 @@ export default function Home() {
   const { cards, selectedId, defaultId, balances, loaded } = useCards();
   const { displayName } = useSettings();
   const activity = useActivity();
-  const listRef = useRef<FlatList<Item>>(null);
+  const listRef = useRef<FlatList<CardMeta>>(null);
   const scrollX = useSharedValue(0);
   const [nfc, setNfc] = useState<NfcState | null>(null);
-  const [page, setPage] = useState(0);
 
   const itemW = W - 2 * (PEEK + GAP);
   const snap = itemW + GAP;
   const side = (W - itemW) / 2;
-  const data: Item[] = useMemo(() => [...cards, { id: "__new" as const }], [cards]);
   const selected = cardById(selectedId) ?? cardById(defaultId) ?? cards[0] ?? null;
 
   useEffect(() => {
@@ -77,7 +74,6 @@ export default function Home() {
   useEffect(() => {
     const i = cards.findIndex((c) => c.id === selected?.id);
     if (i < 0) return;
-    setPage(i);
     if (Math.round(scrollX.value / snap) !== i) listRef.current?.scrollToOffset({ offset: i * snap, animated: true });
   }, [selected?.id, cards.length, snap]);
 
@@ -86,19 +82,16 @@ export default function Home() {
   });
 
   const settle = (x: number) => {
-    const i = Math.round(x / snap);
-    setPage(i);
-    const card = cards[i];
+    const card = cards[Math.round(x / snap)];
     if (card) selectCard(card.id);
   };
 
-  const onNewTile = page >= cards.length;
   const initials = displayName.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "SS";
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 96 }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={refreshBalances} tintColor={colors.accent} colors={[colors.accent]} progressBackgroundColor={colors.card} />}
       >
         {/* Top app bar */}
@@ -122,7 +115,7 @@ export default function Home() {
           {loaded ? (
             <Animated.FlatList
               ref={listRef as any}
-              data={data}
+              data={cards}
               horizontal
               keyExtractor={(i) => i.id}
               showsHorizontalScrollIndicator={false}
@@ -135,25 +128,22 @@ export default function Home() {
               getItemLayout={(_, index) => ({ length: snap, offset: snap * index, index })}
               initialScrollIndex={Math.max(0, cards.findIndex((c) => c.id === selected?.id))}
               renderItem={({ item, index }) => (
-                <View style={{ marginRight: index === data.length - 1 ? 0 : GAP }}>
-                  {item.id === "__new" ? (
-                    <NewCardTile width={itemW} onPress={() => router.push("/card/new")} />
-                  ) : (
-                    <WallCard
-                      card={item as CardMeta}
-                      index={index}
-                      width={itemW}
-                      snap={snap}
-                      scrollX={scrollX}
-                      balance={balances[(item as CardMeta).address]}
-                      onPress={() =>
-                        item.id === selected?.id
-                          ? router.push({ pathname: "/card/[id]", params: { id: item.id } })
-                          : listRef.current?.scrollToOffset({ offset: index * snap, animated: true })
-                      }
-                      onLongPress={() => router.push({ pathname: "/card/[id]", params: { id: item.id } })}
-                    />
-                  )}
+                <View style={{ marginRight: index === cards.length - 1 ? 0 : GAP }}>
+                  <WallCard
+                    seed={item.address}
+                    name={item.name}
+                    index={index}
+                    width={itemW}
+                    snap={snap}
+                    scrollX={scrollX}
+                    balance={balances[item.address]}
+                    onPress={() =>
+                      item.id === selected?.id
+                        ? router.push({ pathname: "/card/[id]", params: { id: item.id } })
+                        : listRef.current?.scrollToOffset({ offset: index * snap, animated: true })
+                    }
+                    onLongPress={() => router.push({ pathname: "/card/[id]", params: { id: item.id } })}
+                  />
                 </View>
               )}
             />
@@ -161,38 +151,21 @@ export default function Home() {
             <View style={{ height: Math.round(itemW / CARD_RATIO) + 20, width: itemW, marginLeft: side, borderRadius: 18, backgroundColor: colors.card }} />
           )}
 
-          {/* Page dots */}
-          <View style={{ flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 10 }}>
-            {data.map((d, i) => (
-              <View
-                key={d.id}
-                style={{ width: i === page ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === page ? colors.text : colors.line }}
-              />
-            ))}
+          {/* Quiet, always-there pay state, like a wallet's "Hold to reader" */}
+          <View style={{ marginTop: 4 }}>
+            <ReadyToPay nfc={nfc} onPress={() => router.push("/pay")} onEnableNfc={openNfcSettings} />
           </View>
         </View>
 
-        {/* Pay state */}
-        <View style={{ marginTop: 22, minHeight: 92, justifyContent: "center" }}>
-          {onNewTile ? (
-            <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 15, textAlign: "center" }}>
-              Swipe back to a card to pay
-            </Text>
-          ) : (
-            <ReadyToPay
-              cardName={selected?.name}
-              isDefault={selected?.id === defaultId}
-              nfc={nfc}
-              onPress={() => router.push("/pay")}
-              onEnableNfc={openNfcSettings}
-            />
-          )}
-        </View>
-
-        {/* Actions */}
-        <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 20, marginTop: 18 }}>
-          <Button title="Receive" icon="arrow-down" variant="secondary" onPress={() => router.push("/request")} style={{ flex: 1 }} />
-          <Button title="Merchant" icon="storefront-outline" variant="secondary" onPress={() => router.push("/terminal")} style={{ flex: 1 }} />
+        {/* Things you can do, as wallet tiles */}
+        <View style={{ paddingHorizontal: 16, marginTop: 20, gap: 10 }}>
+          <Tile
+            icon="arrow-down"
+            title="Receive money"
+            subtitle={`Ask someone to pay ${selected?.name ?? "your card"}`}
+            onPress={() => router.push("/request")}
+          />
+          <Tile icon="storefront-outline" title="Merchant terminal" subtitle="Take payments at your till" onPress={() => router.push("/terminal")} />
         </View>
 
         {/* Activity */}
@@ -234,10 +207,61 @@ export default function Home() {
             </View>
           )}
         </View>
-        <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, textAlign: "center", marginTop: 28, paddingHorizontal: 20 }}>
+        <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, marginTop: 24, paddingLeft: 20, paddingRight: 170 }}>
           Solana devnet{MOCK_CHAIN ? " · demo money, not real funds" : ""}
         </Text>
       </ScrollView>
+
+      {/* Extended FAB, like "Add to Wallet" */}
+      <Pressable
+        onPress={() => router.push("/card/new")}
+        accessibilityRole="button"
+        accessibilityLabel="Add a card"
+        android_ripple={{ color: "rgba(255,255,255,0.12)" }}
+        style={{
+          position: "absolute",
+          right: 16,
+          bottom: insets.bottom + 16,
+          height: 56,
+          paddingHorizontal: 20,
+          borderRadius: 16,
+          backgroundColor: colors.tonal,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 10,
+          overflow: "hidden",
+          elevation: 4,
+          shadowColor: "#000",
+          shadowOpacity: 0.3,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
+        }}
+      >
+        <Ionicons name="add" size={22} color={colors.onTonal} />
+        <Text style={{ color: colors.onTonal, fontFamily: fonts.semibold, fontSize: 15 }}>Add card</Text>
+      </Pressable>
     </View>
+  );
+}
+
+function Tile({ icon, title, subtitle, onPress }: { icon: React.ComponentProps<typeof Ionicons>["name"]; title: string; subtitle: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      android_ripple={{ color: "rgba(255,255,255,0.06)" }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 16, minHeight: 76, paddingHorizontal: 16, borderRadius: 20, backgroundColor: colors.card, overflow: "hidden" }}
+    >
+      <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.tonal, alignItems: "center", justifyContent: "center" }}>
+        <Ionicons name={icon} size={22} color={colors.onTonal} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: colors.text, fontFamily: fonts.medium, fontSize: 16 }}>{title}</Text>
+        <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 13 }} numberOfLines={1}>
+          {subtitle}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={colors.faint} />
+    </Pressable>
   );
 }

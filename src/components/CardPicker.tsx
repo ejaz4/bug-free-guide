@@ -1,5 +1,5 @@
 // Compact card row for Pay / Receive: tap a card to make it the one that pays
-// (or receives). The selected card carries the amber focus outline.
+// (or receives). The selected card carries a green check; others dim their art only.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { Pressable, ScrollView, Text, View } from "react-native";
@@ -8,7 +8,7 @@ import { Label, colors, fonts, radius } from "./ui";
 import { formatUsdc } from "@/lib/format";
 import { selectCard, useCards } from "@/lib/store";
 
-export function CardPicker({ label = "Paying with", disabled }: { label?: string; disabled?: boolean }) {
+export function CardPicker({ label = "Card", disabled }: { label?: string; disabled?: boolean }) {
   const { cards, selectedId, defaultId, balances } = useCards();
   const selected = selectedId ?? defaultId;
   if (cards.length === 0) return null;
@@ -30,10 +30,10 @@ export function CardPicker({ label = "Paying with", disabled }: { label?: string
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               accessibilityLabel={`${c.name}${c.id === defaultId ? ", default" : ""}`}
-              style={{ width: 128, opacity: on ? 1 : 0.5 }}
+              style={{ width: 128 }}
             >
               <View style={{ height: 81, borderRadius: 12, overflow: "hidden" }}>
-                <CardArt seed={c.address} />
+                <CardArt seed={c.address} style={{ opacity: on ? 1 : 0.45 }} />
                 {on ? (
                   <View style={{ position: "absolute", top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}>
                     <Ionicons name="checkmark" size={16} color={colors.onAccent} />

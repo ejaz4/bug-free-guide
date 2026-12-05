@@ -17,7 +17,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { CardArt } from "./CardArt";
+import { CardFace } from "./WallCard";
 import { colors, fonts } from "./ui";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -97,9 +97,8 @@ export function PaidCelebration({ title = "Paid", amount, subtitle, artSeed, car
         </Animated.View>
 
         {artSeed ? (
-          <Animated.View style={[styles.mini, cardStyle]}>
-            <CardArt seed={artSeed} />
-            {cardName ? <Text style={styles.miniName}>{cardName}</Text> : null}
+          <Animated.View style={[{ marginTop: 36 }, cardStyle]}>
+            <CardFace seed={artSeed} name={cardName} width={240} />
           </Animated.View>
         ) : null}
       </View>

@@ -174,9 +174,9 @@ export default function Terminal() {
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16, paddingHorizontal: 20, gap: 16 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         {exit}
-        <Text style={{ color: colors.muted, fontSize: 13, fontFamily: fonts.heavy, letterSpacing: 1 }}>
-          MERCHANT · {terminalId}
-          {phase.name === "manual" || current.current?.source === "manual" ? " · MANUAL" : ""}
+        <Text style={{ color: colors.muted, fontSize: 15, fontFamily: fonts.body }}>
+          Terminal {terminalId}
+          {phase.name === "manual" || current.current?.source === "manual" ? " · manual" : ""}
         </Text>
       </View>
       <View style={{ flex: 1, gap: 16 }}>{children}</View>
@@ -213,10 +213,9 @@ export default function Terminal() {
           )}
         </View>
         {!expired && (
-          <Status
-            busy
-            text={phase.tapped ? "Got it. Confirming payment…" : "Hold your phone near this one"}
-          />
+          <Text style={{ color: colors.muted, fontFamily: fonts.medium, fontSize: 16, textAlign: "center", minHeight: 24 }}>
+            {phase.tapped ? "Got it. Confirming payment…" : "Hold your phone near this one"}
+          </Text>
         )}
       </>,
       expired ? null : (

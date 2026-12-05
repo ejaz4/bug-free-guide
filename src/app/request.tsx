@@ -3,9 +3,9 @@
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { AmountInput, AssetToggle } from "@/components/AmountInput";
+import { AmountInput } from "@/components/AmountInput";
 import { CardPicker } from "@/components/CardPicker";
 import { NfcPulse } from "@/components/NfcPulse";
 import { PaidCelebration } from "@/components/PaidCelebration";
@@ -179,9 +179,18 @@ export default function Request() {
         />
       }
     >
-      <CardPicker label="Receive into" />
-      <AssetToggle value={asset} onChange={setAsset} />
+      <CardPicker label="Into" />
       <AmountInput value={amount} onChangeText={setAmount} asset={asset} autoFocus />
+      <Pressable
+        onPress={() => setAsset((a) => (a === "USDC" ? "SOL" : "USDC"))}
+        accessibilityRole="button"
+        hitSlop={8}
+        style={{ alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 12, marginTop: -12 }}
+      >
+        <Text style={{ color: colors.muted, fontFamily: fonts.medium, fontSize: 14 }}>
+          {asset === "USDC" ? "Request in SOL instead" : "Request in £ instead"}
+        </Text>
+      </Pressable>
       <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="Dinner, tickets…" maxLength={60} />
       {phase.error ? <Status tone="error" text={phase.error} /> : null}
     </Screen>
