@@ -23,10 +23,17 @@ and taps to settle the bill.
 rounded up. The difference is invested in a Solana wrapped stock of your choice
 (tokenised equities on Solana).
 
-### Accounts
+### Accounts and cards
 
-There's no sign-up. Your account is a Solana wallet: the app creates one on first launch and
-keeps the key in the phone's secure storage. Your wallet address is how other people pay you.
+There's no sign-up. Your account is made of **cards**, and each card is its own Solana wallet
+(one address, one key, kept in the phone's secure storage). The app creates your first card,
+"Everyday", on first launch, and you can add more (Savings, Market stall…), each with its own
+artwork generated from its address.
+
+Swipe through your cards on Home: **the card in focus is the one that pays.** One card is your
+**default**. It's pre-selected whenever you pay, and if you pick a different card for one
+payment, the default takes over again afterwards. Receive pays into the selected card;
+Merchant sales go to the default card.
 
 ## How it works
 
@@ -52,7 +59,8 @@ keeps the key in the phone's secure storage. Your wallet address is how other pe
 | --- | --- |
 | Wallet creation + secure storage | Done |
 | Solana Pay URL build / parse | Done, tested (`npm test`) |
-| Home, Settings | Done |
+| Home card wall, multiple cards, default card, card details | Done |
+| Home, Settings | Done (dark "Title Wall" design, chosen with Impeccable) |
 | Pay (NFC + QR, swipe to pay), Receive (NFC + QR) | Done, USDC and SOL |
 | Merchant terminal (polls the merchant API, NFC + QR, manual fallback) | Done; mock API until the real one lands |
 | On-chain balances / transfer / confirmation | Mocked in `src/lib/solana/chain.ts` (the real recipe is in the JSDoc) |
