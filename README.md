@@ -129,6 +129,19 @@ by itself as soon as it's funded. The desk's key and mints are kept in `scripts/
 stock (token account rent), then 0.00001 SOL. Set `JUP_API_KEY` to use Jupiter's keyed API
 instead of the free `lite-api.jup.ag`.
 
+## One server address (and Tailscale)
+
+`node scripts/gateway.mjs` puts the merchant API (:3000) and the round-up stock desk (:3001) behind
+one address, `127.0.0.1:4000` (it proxies `/api/invest/*` to the desk). To reach it from a phone over
+Tailscale, even where the laptop won't accept LAN connections:
+
+```bash
+tailscale serve --bg --http=4000 http://127.0.0.1:4000
+```
+
+Then in the app: **Settings → Server address** → `http://<laptop tailscale name or 100.x IP>:4000`, and
+tap **Test connection**. Over USB instead: `adb reverse tcp:4000 tcp:4000` and use `http://localhost:4000`.
+
 ## Run it
 
 Android only. You need a development build (Expo Go won't work) and a phone with NFC. Use two

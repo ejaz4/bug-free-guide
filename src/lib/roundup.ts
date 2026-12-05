@@ -104,14 +104,17 @@ export async function planForPayment(cardId: string, req: Bill): Promise<RoundUp
 }
 
 // ---------------------------------------------------------------------------
-// The stock desk (scripts/stock-desk.mjs) runs beside the merchant API: same host, port 3001,
-// unless EXPO_PUBLIC_DESK_URL says otherwise.
+// The stock desk (scripts/stock-desk.mjs) is reached through the same server address as the
+// merchant API (scripts/gateway.mjs proxies /api/invest/*). If the server is the bare merchant
+// API on :3000, fall back to the desk on the same host at :3001. EXPO_PUBLIC_DESK_URL overrides.
 // ---------------------------------------------------------------------------
 export function deskUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_DESK_URL;
   if (fromEnv) return fromEnv;
-  const host = getSettings().apiUrl.match(/^(https?:\/\/[^/:?#]+)/i)?.[1];
-  return `${host ?? "http://localhost"}:3001`;
+  const api = getSettings().apiUrl.replace(/\/+$/, "");
+  const m = api.match(/^(https?:\/\/[^/:?#]+)(?::(\d+))?/i);
+  if (m && m[2] === "3000") return `${m[1]}:3001`;
+  return api;
 }
 
 // ---------------------------------------------------------------------------

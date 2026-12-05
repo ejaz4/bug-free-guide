@@ -21,6 +21,32 @@ export default function Settings() {
   const [draft, setDraft] = useState(settings);
   const [hasPhrase, setHasPhrase] = useState(false);
   const [showMerchant, setShowMerchant] = useState(false);
+  const [test, setTest] = useState<{ busy: boolean; ok?: boolean; result?: string }>({ busy: false });
+
+  /** Check the typed server: merchant API (/healthz) and stock desk (/api/invest/stocks). */
+  const runTest = async () => {
+    const base = draft.apiUrl.trim().replace(/\/+$/, "");
+    setTest({ busy: true });
+    const probe = async (path: string) => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      try {
+        const r = await fetch(base + path, { signal: ctrl.signal });
+        return r.ok;
+      } catch {
+        return false;
+      } finally {
+        clearTimeout(t);
+      }
+    };
+    const [merchant, desk] = await Promise.all([probe("/healthz"), probe("/api/invest/stocks")]);
+    setTest({
+      busy: false,
+      ok: merchant && desk,
+      result: `Merchant API ${merchant ? "connected" : "unreachable"} · Round-up desk ${desk ? "connected" : "unreachable"}`,
+    });
+    if (merchant && draft.apiUrl !== settings.apiUrl) save();
+  };
   const [airdrop, setAirdrop] = useState<{ busy: boolean; msg?: string; error?: boolean }>({ busy: false });
 
   useEffect(() => {
@@ -89,6 +115,21 @@ export default function Settings() {
         <Row icon="download-outline" label="Import a wallet" sub="From Phantom, Solflare and others" onPress={() => router.push("/card/import")} />
       </Section>
 
+      <Section title="Server">
+        <Field
+          label="Server address"
+          value={draft.apiUrl}
+          onChangeText={(apiUrl) => setDraft((d) => ({ ...d, apiUrl }))}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          placeholder="http://ll-uow-010186:4000"
+          hint="Merchant bills and round-up investing. Over Tailscale use your laptop's name or 100.x address with :4000."
+        />
+        <Button title={test.busy ? "Testing…" : "Test connection"} icon="pulse-outline" variant="secondary" onPress={runTest} loading={test.busy} />
+        {test.result ? <Status text={test.result} tone={test.ok ? "neutral" : "error"} /> : null}
+      </Section>
+
       <Section title="You">
         <Field
           label="Display name"
@@ -133,15 +174,6 @@ export default function Settings() {
         <Row icon={showMerchant ? "chevron-up" : "options-outline"} label="Terminal setup" onPress={() => setShowMerchant((v) => !v)} />
         {showMerchant ? (
           <View style={{ gap: 14, paddingTop: 4 }}>
-            <Field
-              label="Merchant API URL"
-              value={draft.apiUrl}
-              onChangeText={(apiUrl) => setDraft((d) => ({ ...d, apiUrl }))}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              hint="USB: http://localhost:3000 with adb reverse, or your server's address."
-            />
             <Field label="Terminal ID" value={draft.terminalId} onChangeText={(terminalId) => setDraft((d) => ({ ...d, terminalId }))} autoCapitalize="characters" autoCorrect={false} />
           </View>
         ) : null}
