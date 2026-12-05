@@ -13,17 +13,20 @@ import { NfcPulse } from "@/components/NfcPulse";
 import { PaidCelebration } from "@/components/PaidCelebration";
 import { Button, Field, Label, Status, colors, fonts, radius, type } from "@/components/ui";
 import { USDC_MINT } from "@/config";
-import { formatMoney, normaliseAmount, shortAddress } from "@/lib/format";
+import { formatHeadline, formatMoney, normaliseAmount, shortAddress, usdValue } from "@/lib/format";
 import { startBroadcast, stopBroadcast } from "@/lib/hce";
 import { ApiUnreachableError, confirmPayment, getNextOrder } from "@/lib/merchantApi";
-import { buildPaymentUrl, findByReference, newReference } from "@/lib/solana";
-import { addActivity, defaultCard, refreshBalances, useSettings } from "@/lib/store";
+import { assetOf, buildPaymentUrl, findByReference, newReference, type Asset } from "@/lib/solana";
+import { addActivity, defaultCard, getSolUsd, refreshBalances, usePrices, useSettings } from "@/lib/store";
 import { usePoll } from "@/lib/usePoll";
 
 type Order = {
   id: string;
   url: string;
+  /** In `asset` units: dollars for USDC, SOL for SOL. */
   amount: string;
+  asset: Asset;
+  mint?: string;
   label?: string;
   message?: string;
   reference: string;
@@ -45,6 +48,7 @@ export default function Terminal() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { apiUrl, terminalId, displayName } = useSettings();
+  const { solUsd } = usePrices();
   const [phase, setPhase] = useState<Phase>({ name: "waiting" });
   const [apiError, setApiError] = useState<{ count: number; message: string } | null>(null);
   const [showQr, setShowQr] = useState(false);
@@ -77,7 +81,7 @@ export default function Terminal() {
     done.current.add(order.id);
     await stopBroadcast();
     if (result === "paid") {
-      addActivity({ kind: "received", amount: order.amount, asset: "USDC", label: order.label ?? "Terminal sale", cardId: defaultCard()?.id, signature });
+      addActivity({ kind: "received", amount: order.amount, asset: order.asset, mint: order.mint, usd: usdValue(order.amount, order.asset, getSolUsd()) ?? undefined, label: order.label ?? "Terminal sale", cardId: defaultCard()?.id, signature });
       setPhase({ name: "paid", order, payer });
       refreshBalances();
     } else {
@@ -94,7 +98,7 @@ export default function Terminal() {
         const o = await getNextOrder(apiUrl, terminalId);
         setApiError(null);
         if (!o || done.current.has(o.id)) return;
-        await charge({ ...o, source: "api" });
+        await charge({ ...o, asset: assetOf(o.parsed), mint: o.parsed.splToken, source: "api" }); // the till decides: SOL or USDC
       } catch (e: any) {
         const message = e instanceof ApiUnreachableError ? e.message : `Bad response: ${e?.message ?? e}`;
         setApiError((prev) => ({ count: (prev?.count ?? 0) + 1, message }));
@@ -135,7 +139,7 @@ export default function Terminal() {
       message: manualNote.trim() || undefined,
       memo,
     });
-    await charge({ id: memo, url, amount, label: displayName, message: manualNote.trim() || undefined, reference, source: "manual" });
+    await charge({ id: memo, url, amount, asset: "USDC", mint: USDC_MINT, label: displayName, message: manualNote.trim() || undefined, reference, source: "manual" });
   };
 
   const cancelCharge = async () => {
@@ -151,7 +155,7 @@ export default function Terminal() {
     return (
       <PaidCelebration
         title="Paid"
-        amount={formatMoney(phase.order.amount)}
+        amount={formatHeadline(phase.order.amount, phase.order.asset, solUsd, phase.order.mint)}
         subtitle={[phase.order.label, phase.payer && `from ${shortAddress(phase.payer)}`].filter(Boolean).join(" · ")}
         artSeed={defaultCard()?.address ?? phase.order.id}
         cardName={defaultCard()?.name}
@@ -196,8 +200,11 @@ export default function Terminal() {
             adjustsFontSizeToFit
             numberOfLines={1}
           >
-            {formatMoney(order.amount)}
+            {formatHeadline(order.amount, order.asset, solUsd, order.mint)}
           </Text>
+          {order.asset !== "USDC" ? (
+            <Text style={{ color: colors.muted, fontSize: 18, fontFamily: fonts.medium }}>{formatMoney(order.amount, order.asset, order.mint)}</Text>
+          ) : null}
           {order.label ? <Text style={{ color: colors.text, fontSize: 22, fontFamily: fonts.bold }}>{order.label}</Text> : null}
           {order.message ? (
             <Text style={{ color: colors.muted, fontSize: 18, textAlign: "center", fontFamily: fonts.body }}>{order.message}</Text>

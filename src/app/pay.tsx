@@ -1,5 +1,7 @@
 // Pay: read a Solana Pay URL (NFC, or QR fallback) -> confirm sheet ->
 // swipe to pay with the selected card -> payUrl -> celebration.
+// Express mode skips the sheet: the celebration shows at once ("Paying"), then turns
+// into Paid, or shows the error with Try again.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
@@ -27,7 +29,9 @@ import { addActivity, getSettings, getSolUsd, loadCards, refreshBalances, resetS
 type Req = ParsedPaymentUrl & { asset: Asset };
 type Phase =
   | { name: "scan" }
-  | { name: "confirm"; req: Req; paying?: boolean; error?: string; attempt: number; express?: boolean }
+  | { name: "confirm"; req: Req; paying?: boolean; error?: string; attempt: number }
+  /** Express mode: no sheet, the celebration screen shows the payment in flight or its error. */
+  | { name: "express"; req: Req; card: CardMeta; status: "pending" | "failed"; error?: string; attempt: number }
   | { name: "paid"; req: Req; signature: string; card: CardMeta };
 /** The round-up after a merchant payment: invested on chain in a second step. */
 type Invest = { plan: RoundUpPlan } & ({ status: "investing" } | { status: "done"; shares: number; signature: string } | { status: "failed"; error: string });
@@ -128,7 +132,7 @@ export default function Pay() {
   const payNow = async (req: Req, attempt = 0, express = false) => {
     const card = selectedCard(); // read now, not from render: cards may have just loaded
     if (!card) return;
-    setPhase({ name: "confirm", req, attempt, paying: true, express });
+    setPhase(express ? { name: "express", req, card, status: "pending", attempt } : { name: "confirm", req, attempt, paying: true });
     try {
       const { signature } = await payUrl(req, { walletId: card.id, from: card.address });
       addActivity({ kind: "sent", amount: req.amount!, asset: req.asset, mint: req.splToken, usd: usdValue(req.amount, req.asset, getSolUsd()) ?? undefined, label: req.label ?? shortAddress(req.recipient), cardId: card.id, signature });
@@ -152,34 +156,51 @@ export default function Pay() {
           .finally(refreshBalances);
       });
     } catch (e: any) {
+      const error = e?.message ?? "Payment failed.";
+      if (express) return setPhase({ name: "express", req, card, status: "failed", error, attempt: attempt + 1 }); // the celebration screen buzzes
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setPhase({ name: "confirm", req, paying: false, error: e?.message ?? "Payment failed.", attempt: attempt + 1 });
+      setPhase({ name: "confirm", req, paying: false, error, attempt: attempt + 1 });
     }
   };
   payNowRef.current = (req: Req) => payNow(req, 0, true);
   const pay = () => phase.name === "confirm" && payNow(phase.req, phase.attempt);
 
-  if (phase.name === "paid") {
-    const { req, signature, card: paidWith } = phase;
+  // Paid, and Express mode's paying / failed: one celebration screen, so the animation carries on between them.
+  if (phase.name === "paid" || phase.name === "express") {
+    const { req, card: paidWith } = phase;
+    const status = phase.name === "paid" ? "paid" : phase.status;
+    // Express pays even with the app closed: then Pay is the only screen and there's nothing to go back to.
+    const exit = () => (router.canGoBack() ? router.back() : router.replace("/"));
+    const leave = () => (fromTap.current ? exit() : setPhase({ name: "scan" }));
     return (
       <PaidCelebration
-        title="Paid"
+        status={status}
+        title={status === "paid" ? "Paid" : status === "pending" ? "Paying" : "Payment failed"}
         amount={formatHeadline(req.amount, req.asset, solUsd, req.splToken)}
         subtitle={`to ${req.label ?? shortAddress(req.recipient)}`}
         artSeed={paidWith.address}
         cardName={paidWith.name}
-        actionLabel="Done"
-        onAction={() => router.back()}
+        {...(phase.name === "paid"
+          ? { actionLabel: "Done", onAction: exit }
+          : phase.status === "failed"
+            ? { actionLabel: "Try again", onAction: () => payNow(req, phase.attempt, true), secondaryLabel: "Cancel", onSecondary: leave }
+            : {})}
       >
-        {MOCK_CHAIN ? (
-          <Text style={{ color: colors.faint, fontSize: 14, fontFamily: fonts.body, marginTop: 6 }}>Demo payment, not on chain</Text>
-        ) : (
-          <Pressable onPress={() => Linking.openURL(explorerTxUrl(signature))} hitSlop={12} style={{ marginTop: 14, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text style={{ color: "#fff", fontSize: 16, fontFamily: fonts.bold, textDecorationLine: "underline" }}>View on Solana Explorer</Text>
-            <Ionicons name="open-outline" size={16} color="#fff" />
-          </Pressable>
-        )}
-        {invest ? <RoundUpStatus invest={invest} /> : null}
+        {phase.name === "paid" ? (
+          <>
+            {MOCK_CHAIN ? (
+              <Text style={{ color: colors.faint, fontSize: 14, fontFamily: fonts.body, marginTop: 6 }}>Demo payment, not on chain</Text>
+            ) : (
+              <Pressable onPress={() => Linking.openURL(explorerTxUrl(phase.signature))} hitSlop={12} style={{ marginTop: 14, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={{ color: "#fff", fontSize: 16, fontFamily: fonts.bold, textDecorationLine: "underline" }}>View on Solana Explorer</Text>
+                <Ionicons name="open-outline" size={16} color="#fff" />
+              </Pressable>
+            )}
+            {invest ? <RoundUpStatus invest={invest} /> : null}
+          </>
+        ) : phase.status === "failed" ? (
+          <Text style={{ color: colors.danger, fontSize: 16, fontFamily: fonts.medium, textAlign: "center", marginTop: 12, maxWidth: 320 }}>{phase.error}</Text>
+        ) : null}
       </PaidCelebration>
     );
   }

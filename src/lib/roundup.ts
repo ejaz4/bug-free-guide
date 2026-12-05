@@ -3,7 +3,7 @@
 // (USDC or SOL). The on-chain swap is in lib/solana/invest.ts.
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useSyncExternalStore } from "react";
-import { getBalances, getSigner, MOCK_CHAIN, type Asset } from "@/lib/solana";
+import { buildPaymentUrl, getBalances, getSigner, MOCK_CHAIN, parsePaymentUrl, payUrl, type Asset } from "@/lib/solana";
 import {
   fetchStocks,
   fromBaseUnits,
@@ -16,7 +16,7 @@ import {
   type PayAsset,
   type Stock,
 } from "@/lib/solana/invest";
-import { addActivity, getSettings, getSolUsd, refreshPrices, type CardMeta } from "@/lib/store";
+import { addActivity, getSettings, getSolUsd, refreshBalances, refreshPrices, type CardMeta } from "@/lib/store";
 
 export type { Stock } from "@/lib/solana/invest";
 
@@ -120,7 +120,7 @@ export function deskUrl(): string {
 // ---------------------------------------------------------------------------
 // Stocks on offer (from the desk). Names and mints are cached so holdings still show offline.
 // ---------------------------------------------------------------------------
-type StocksState = { list: Stock[]; ready?: boolean; error?: string; loading: boolean };
+type StocksState = { list: Stock[]; desk?: string; ready?: boolean; error?: string; loading: boolean };
 const STOCKS_KEY = "solana_swipe_stocks_v1";
 const stocksStore = createStore<StocksState>({ list: [], loading: false });
 SecureStore.getItemAsync(STOCKS_KEY)
@@ -132,12 +132,33 @@ export async function refreshStocks() {
   stocksStore.set((s) => ({ ...s, loading: true }));
   try {
     const r = await fetchStocks(deskUrl());
-    stocksStore.set({ list: r.stocks, ready: r.ready, error: r.error, loading: false });
+    stocksStore.set({ list: r.stocks, desk: r.desk, ready: r.ready, error: r.error, loading: false });
     const cached = r.stocks.map((s) => ({ ...s, priceUsd: null }));
     SecureStore.setItemAsync(STOCKS_KEY, JSON.stringify(cached)).catch(() => {});
   } catch (e: any) {
     stocksStore.set((s) => ({ ...s, loading: false, error: e?.message ?? String(e) }));
   }
+}
+
+/** What "Set up" sends the desk: enough devnet SOL to make its stock tokens, with room to spare. */
+export const DESK_SETUP_SOL = "0.05";
+
+/**
+ * One-off, from a card: send the stock desk a little devnet SOL so it can make its stock
+ * tokens, then ask it until it says it's ready (it sets up as soon as it sees the SOL).
+ */
+export async function setUpDesk(card: CardMeta): Promise<boolean> {
+  const desk = stocksStore.get().desk;
+  if (!desk) throw new Error("Can't reach the stock desk. Check the server address in Settings.");
+  const req = parsePaymentUrl(buildPaymentUrl({ recipient: desk, amount: DESK_SETUP_SOL, label: "Stock desk setup" }));
+  const { signature } = await payUrl(req, { walletId: card.id, from: card.address });
+  addActivity({ kind: "sent", amount: DESK_SETUP_SOL, asset: "SOL", label: "Stock desk setup", cardId: card.id, signature });
+  refreshBalances();
+  for (let i = 0; i < 12 && !stocksStore.get().ready; i++) {
+    await new Promise((r) => setTimeout(r, i ? 5000 : 1500));
+    await refreshStocks();
+  }
+  return !!stocksStore.get().ready;
 }
 
 export function useStocks() {

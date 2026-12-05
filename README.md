@@ -20,7 +20,24 @@
 </p>
 
 > [!NOTE]
-> Hackathon build. Android only, running on **Solana devnet with test funds**. No real money moves yet.
+> Hackathon build. Android only. Every payment is a **real, signed transaction on Solana devnet**, paid with test SOL. Nothing touches mainnet yet.
+
+## See it on chain
+
+Payments made during testing on 5 December 2026, all on devnet. Each payment is a plain Solana Pay transfer from the paying phone's card to the shop's wallet. It carries the order's one-time `reference` key as a read-only account, which is how the shop finds and confirms it on chain.
+
+| | Address |
+| --- | --- |
+| Paying card (a wallet on the phone) | [`8bDFkH8b…LAFf`](https://explorer.solana.com/address/8bDFkH8bpDcY7SMcpZz7MKCMpEnJWurtyWJdyT8qLAFf?cluster=devnet) |
+| Shop wallet (Solana Swipe Café) | [`21CE719x…Nj5E`](https://explorer.solana.com/address/21CE719xmxqgHZVfsxYfa59fVLBjZJurWa1PcsSrNj5E?cluster=devnet) |
+
+| Time (UTC) | Payment | Transaction |
+| --- | --- | --- |
+| 14:25 | 0.001 SOL test payment, memo `ord_x` | [`3Pi8gGDM…`](https://explorer.solana.com/tx/3Pi8gGDMKkCym3XXmRid637dYrrGMdms7Gevc55nXddyf2BKqyfVFoC5NamhDJWnwQgTVPQhFEDYa4tE9cKutjuf?cluster=devnet) |
+| 14:43 | 0.358 SOL to the café | [`42zW9SfT…`](https://explorer.solana.com/tx/42zW9SfTCqX6yKts8K4p1yzjErsVzbQ6UMSaXd8nH5hVauHMK6ZoFxgpdtjBFA42oMeCHnayFBVDPCfyp8q2y5iS?cluster=devnet) |
+| 14:44 | 0.357 SOL to the café | [`5DPXceUx…`](https://explorer.solana.com/tx/5DPXceUxtYq2hpoAvArHWZttMBXmc3Pt1KyLYvkmU3vAzwSAJCPo9hEhXUBAVVrHhbwtqZxWnbXZqgNJUFnvkdNG?cluster=devnet) |
+| 15:49 | 0.001 SOL test payment, memo `ord_x` | [`5ux1CcHZ…`](https://explorer.solana.com/tx/5ux1CcHZbHqSZ5Sd7pPYpAUumiMJTLVZ1cJhNabVK1ns53MWNDx8XAscRVmK5acJQZ6LaTqDX8Y7w7Y3mUKEpsg7?cluster=devnet) |
+| 16:29 | 0.037 SOL to the café | [`2gnpgUCQ…`](https://explorer.solana.com/tx/2gnpgUCQtyepTWvv8YLzKmN73CgjExKUbMADJNLWcVBtEUBsyqxTED7Hz3Ed87q413KuQG51ZbcdxdXKrcRFUt7c?cluster=devnet) |
 
 ---
 

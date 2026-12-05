@@ -1,7 +1,9 @@
-// Tiny app state: settings (persisted), activity (in memory), wallet (address + balances).
+// Tiny app state: settings (persisted), activity (per wallet, saved + filled in from chain), wallet (address + balances).
+import { File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { ENV } from "@/config";
+import { shortAddress } from "@/lib/format";
 import { getBase58Decoder } from "@solana/kit";
 import {
   addressFromSeed,
@@ -9,6 +11,7 @@ import {
   deleteWallet,
   getBalances,
   getRecoveryPhrase,
+  getWalletHistory,
   normalisePhrase,
   parsePrivateKey,
   prepareFromSeed,
@@ -126,14 +129,115 @@ export type Activity = {
   cardId?: string;
   signature?: string;
   ts: number;
+  /** Read back from the chain rather than recorded by the app (no shop name, just an address). */
+  fromChain?: boolean;
 };
 
-const activityStore = createStore<Activity[]>([]);
-export const useActivity = () => useStore(activityStore);
+// Kept per wallet (by address) in a file, so it survives restarts and updates, and filled in
+// from the chain so payments this phone didn't record (or recorded before an update) show too.
+const ACTIVITY_FILE = new File(Paths.document, "activity-v1.json");
+const MAX_PER_WALLET = 100;
+type ActivityState = {
+  byWallet: Record<string, Activity[]>;
+  /** Signatures already read from the chain, payments or not, so they aren't fetched again. */
+  checked: Record<string, string[]>;
+};
+const activityStore = createStore<ActivityState>({ byWallet: {}, checked: {} });
+const NO_ACTIVITY: Activity[] = [];
+
+/** One wallet's activity, newest first. */
+export function useActivity(walletAddress: string | null | undefined): Activity[] {
+  const state = useStore(activityStore);
+  return (walletAddress && state.byWallet[walletAddress]) || NO_ACTIVITY;
+}
+
+/** Newest first, one entry per payment; what the app recorded beats the same payment read from the chain. */
+function mergeActivity(a: Activity[], b: Activity[]): Activity[] {
+  const byKey = new Map<string, Activity>();
+  for (const x of [...a, ...b]) {
+    const key = x.signature ?? x.id;
+    const prev = byKey.get(key);
+    if (!prev || (prev.fromChain && !x.fromChain)) byKey.set(key, x);
+  }
+  return [...byKey.values()].sort((x, y) => y.ts - x.ts).slice(0, MAX_PER_WALLET);
+}
+
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+function saveActivity() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      if (!ACTIVITY_FILE.exists) ACTIVITY_FILE.create();
+      ACTIVITY_FILE.write(JSON.stringify(activityStore.get()));
+    } catch (e: any) {
+      console.warn("[activity] save failed", e?.message ?? e);
+    }
+  }, 300);
+}
+
+const activityLoaded = (async () => {
+  try {
+    if (!ACTIVITY_FILE.exists) return;
+    const saved = JSON.parse(await ACTIVITY_FILE.text()) as Partial<ActivityState>;
+    // Merge rather than replace: something may have been recorded while the file was loading.
+    activityStore.set((s) => {
+      const byWallet = { ...(saved.byWallet ?? {}) };
+      for (const [w, list] of Object.entries(s.byWallet)) byWallet[w] = mergeActivity(byWallet[w] ?? [], list);
+      const checked = { ...(saved.checked ?? {}) };
+      for (const [w, list] of Object.entries(s.checked)) checked[w] = [...new Set([...list, ...(checked[w] ?? [])])];
+      return { byWallet, checked };
+    });
+  } catch (e: any) {
+    console.warn("[activity] load failed", e?.message ?? e);
+  }
+})();
 
 export function addActivity(a: Omit<Activity, "id" | "ts">) {
+  const wallet = cardById(a.cardId)?.address ?? selectedCard()?.address;
+  if (!wallet) return;
   const item: Activity = { ...a, id: `${Date.now()}-${Math.random()}`, ts: Date.now() };
-  activityStore.set((list) => [item, ...list].slice(0, 50));
+  activityStore.set((s) => ({ ...s, byWallet: { ...s.byWallet, [wallet]: mergeActivity([item], s.byWallet[wallet] ?? []) } }));
+  saveActivity();
+}
+
+let syncing: Promise<void> | null = null;
+/** Fill each wallet's activity in from the chain. Only signatures not seen before are fetched. */
+export function syncActivity(): Promise<void> {
+  syncing ??= (async () => {
+    await activityLoaded;
+    const { cards } = cardsStore.get();
+    const myCards = new Map(cards.map((c) => [c.address, c.name]));
+    for (const card of cards) {
+      try {
+        const s = activityStore.get();
+        const known = (s.byWallet[card.address] ?? []).map((a) => a.signature).filter((x): x is string => !!x);
+        const { payments, checked } = await getWalletHistory(card.address, new Set([...(s.checked[card.address] ?? []), ...known]));
+        if (!checked.length) continue;
+        const items: Activity[] = payments.map((p) => ({
+          id: p.signature,
+          kind: p.kind,
+          amount: p.amount,
+          asset: p.asset,
+          mint: p.mint,
+          label: p.counterparty ? (myCards.get(p.counterparty) ?? shortAddress(p.counterparty)) : p.kind === "received" ? "Payment received" : "Payment",
+          cardId: card.id,
+          signature: p.signature,
+          ts: p.ts,
+          fromChain: true,
+        }));
+        activityStore.set((st) => ({
+          byWallet: { ...st.byWallet, [card.address]: mergeActivity(st.byWallet[card.address] ?? [], items) },
+          checked: { ...st.checked, [card.address]: [...new Set([...checked, ...(st.checked[card.address] ?? [])])].slice(0, 300) },
+        }));
+        saveActivity();
+      } catch (e: any) {
+        console.warn("[activity] sync", card.name, e?.message ?? e);
+      }
+    }
+  })().finally(() => {
+    syncing = null;
+  });
+  return syncing;
 }
 
 // ---------------------------------------------------------------------------
@@ -272,7 +376,11 @@ export async function eraseAllWallets() {
   for (const c of cardsStore.get().cards) await deleteWallet(c.id);
   await saveRecoveryPhrase(null);
   await SecureStore.deleteItemAsync(CARDS_KEY).catch(() => {});
-  activityStore.set([]);
+  activityStore.set({ byWallet: {}, checked: {} });
+  if (saveTimer) clearTimeout(saveTimer);
+  try {
+    if (ACTIVITY_FILE.exists) ACTIVITY_FILE.delete();
+  } catch {}
   cardsStore.set({ ...EMPTY, loaded: true });
 }
 
@@ -326,4 +434,5 @@ export async function refreshBalances() {
     for (const [addr, b] of entries) if (b) balances[addr] = b;
     return { ...s, balances };
   });
+  syncActivity();
 }

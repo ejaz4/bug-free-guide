@@ -33,7 +33,7 @@ import {
   getTransferCheckedInstruction,
 } from "@solana-program/token";
 import { ENV, USDC_MINT } from "@/config";
-import { assetOf } from "./assets";
+import { assetOf, type Asset } from "./assets";
 import { toBaseUnits } from "./url";
 import { getSigner, MAIN_WALLET_ID } from "./wallet";
 import type { Balances, Base58Address, ParsedPaymentUrl, ReferenceLookup, Signature } from "./types";
@@ -187,6 +187,115 @@ async function realFindByReference(reference: Base58Address): Promise<ReferenceL
     payer = (tx?.transaction.message.accountKeys?.[0] as Address | undefined) ?? undefined;
   } catch {}
   return { status: "paid", signature: hit.signature, payer };
+}
+
+/** One payment in or out of a wallet, as read back from the chain. */
+export type ChainPayment = {
+  signature: Signature;
+  ts: number;
+  kind: "sent" | "received";
+  amount: string;
+  asset: Asset;
+  mint?: string;
+  /** The other side of the payment, when there's an obvious one. */
+  counterparty?: Base58Address;
+};
+
+/**
+ * A wallet's recent payments read from the chain, newest first. Signatures in `skip` are not
+ * fetched again; `checked` lists every signature looked at, including ones that weren't payments.
+ */
+export async function getWalletHistory(owner: Base58Address, skip: Set<string>, limit = 25): Promise<{ payments: ChainPayment[]; checked: string[] }> {
+  if (MOCK_CHAIN) return { payments: [], checked: [] };
+  const sigs = await rpc.getSignaturesForAddress(address(owner), { limit, commitment: "confirmed" }).send();
+  const todo = sigs.filter((s) => !s.err && !skip.has(s.signature));
+  const payments: ChainPayment[] = [];
+  const checked: string[] = [];
+  // One at a time, retrying: the public devnet RPC turns bursts away (HTTP 429).
+  for (const s of todo) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const tx = await rpc
+          .getTransaction(s.signature, { maxSupportedTransactionVersion: 0, encoding: "jsonParsed", commitment: "confirmed" })
+          .send();
+        const p = tx && paymentFrom(tx, owner, s.signature as Signature, Number(s.blockTime ?? 0));
+        if (p) payments.push(p);
+        checked.push(s.signature); // a fetch that keeps failing isn't marked, so it's tried again next sync
+        break;
+      } catch (e: any) {
+        if (attempt === 2) console.warn("[history]", s.signature.slice(0, 8), e?.message ?? e);
+        else await sleep(700 * (attempt + 1));
+      }
+    }
+  }
+  return { payments: payments.sort((a, b) => b.ts - a.ts), checked };
+}
+
+/** What a transaction did to `owner`'s money: USDC first, then SOL (fee excluded), then any other token. */
+function paymentFrom(tx: any, owner: string, signature: Signature, blockTime: number): ChainPayment | null {
+  const meta = tx.meta;
+  if (!meta || meta.err) return null;
+  const keys: string[] = tx.transaction.message.accountKeys.map((k: any) => String(k.pubkey ?? k));
+  const me = keys.indexOf(owner);
+  if (me < 0) return null;
+  const ts = (Number(tx.blockTime ?? blockTime) || 0) * 1000;
+  const result = (delta: bigint, decimals: number, asset: Asset, mint?: string, counterparty?: string): ChainPayment => ({
+    signature,
+    ts,
+    kind: delta < 0n ? "sent" : "received",
+    amount: formatUnits(delta < 0n ? -delta : delta, decimals),
+    asset,
+    mint,
+    counterparty,
+  });
+
+  // Token balance changes per owner and mint.
+  const tokens = new Map<string, { owner: string; mint: string; delta: bigint; decimals: number }>();
+  const tally = (list: any[] | undefined, sign: bigint) => {
+    for (const b of list ?? []) {
+      if (!b.owner) continue;
+      const k = `${b.owner}:${b.mint}`;
+      const t = tokens.get(k) ?? { owner: b.owner, mint: b.mint, delta: 0n, decimals: b.uiTokenAmount.decimals };
+      t.delta += sign * BigInt(b.uiTokenAmount.amount);
+      tokens.set(k, t);
+    }
+  };
+  tally(meta.preTokenBalances, -1n);
+  tally(meta.postTokenBalances, 1n);
+  const mine = [...tokens.values()].filter((t) => t.owner === owner && t.delta !== 0n);
+  const otherSide = (mint: string, delta: bigint) =>
+    [...tokens.values()].find((t) => t.mint === mint && t.owner !== owner && (t.delta < 0n) !== (delta < 0n) && t.delta !== 0n)?.owner;
+
+  const usdc = mine.find((t) => t.mint === USDC_MINT);
+  if (usdc) return result(usdc.delta, usdc.decimals, "USDC", USDC_MINT, otherSide(USDC_MINT, usdc.delta));
+
+  const fee = me === 0 ? BigInt(meta.fee) : 0n;
+  const solDelta = BigInt(meta.postBalances[me]) - BigInt(meta.preBalances[me]) + fee;
+  if (solDelta !== 0n) {
+    // The other side: the account whose SOL moved the most the opposite way.
+    let best = -1;
+    let bestMove = 0n;
+    keys.forEach((_, j) => {
+      if (j === me) return;
+      const d = BigInt(meta.postBalances[j]) - BigInt(meta.preBalances[j]);
+      const move = solDelta < 0n ? d : -d;
+      if (move > bestMove) {
+        bestMove = move;
+        best = j;
+      }
+    });
+    return result(solDelta, 9, "SOL", undefined, best >= 0 ? keys[best] : undefined);
+  }
+
+  const other = mine[0];
+  return other ? result(other.delta, other.decimals, "SPL", other.mint, otherSide(other.mint, other.delta)) : null;
+}
+
+/** Base units -> decimal string, e.g. 1500000n, 6 -> "1.5". */
+function formatUnits(v: bigint, decimals: number): string {
+  const s = v.toString().padStart(decimals + 1, "0");
+  const frac = s.slice(s.length - decimals).replace(/0+$/, "");
+  return frac ? `${s.slice(0, s.length - decimals)}.${frac}` : s.slice(0, s.length - decimals);
 }
 
 async function realRequestAirdrop(owner: Base58Address, sol = 1): Promise<{ signature: Signature }> {

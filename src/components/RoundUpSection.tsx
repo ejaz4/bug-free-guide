@@ -1,9 +1,10 @@
 // Card details: round up merchant payments, invest the difference in a tokenised stock.
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { useState } from "react";
 import { Pressable, Switch, Text, View } from "react-native";
-import { colors, fonts } from "@/components/ui";
+import { Button, colors, fonts } from "@/components/ui";
 import { formatMoney, formatUsd } from "@/lib/format";
-import { setRoundUp, useHoldings, useRoundUp, useStocks, type Stock } from "@/lib/roundup";
+import { DESK_SETUP_SOL, setRoundUp, setUpDesk, useHoldings, useRoundUp, useStocks, type Stock } from "@/lib/roundup";
 import type { CardMeta } from "@/lib/store";
 
 export const formatShares = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 8 });
@@ -15,6 +16,19 @@ export function RoundUpSection({ card }: { card: CardMeta }) {
   const chosen = stocks.list.find((s) => s.symbol === pref.symbol);
   const held = stocks.list.filter((s) => (holdings?.[s.symbol] ?? 0) > 0);
   const toggle = (enabled: boolean) => setRoundUp(card.id, { enabled });
+
+  // The desk can't sell stock until it has a little devnet SOL: offer to send it from this card.
+  const needsSetup = stocks.ready === false && !!stocks.desk;
+  const [setup, setSetup] = useState<{ busy: boolean; error?: string }>({ busy: false });
+  const runSetup = async () => {
+    setSetup({ busy: true });
+    try {
+      const ready = await setUpDesk(card);
+      setSetup({ busy: false, error: ready ? undefined : "The desk has the SOL but isn't ready yet. Give it a minute." });
+    } catch (e: any) {
+      setSetup({ busy: false, error: e?.message ?? String(e) });
+    }
+  };
 
   return (
     <View>
@@ -53,7 +67,19 @@ export function RoundUpSection({ card }: { card: CardMeta }) {
               {stocks.loading ? "Loading stocks…" : "No stocks to choose from yet."}
             </Text>
           )}
-          {stocks.error ? <Text style={{ color: colors.danger, fontFamily: fonts.body, fontSize: 13, marginTop: 4 }}>{stocks.error}</Text> : null}
+          {needsSetup ? (
+            <View style={{ marginTop: 8, padding: 16, borderRadius: 16, backgroundColor: colors.raised, gap: 8 }}>
+              <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 15 }}>Set up the stock desk</Text>
+              <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 14, lineHeight: 20 }}>
+                The desk needs a little devnet SOL, once, to make its stock tokens. This sends {DESK_SETUP_SOL} SOL of test money from{" "}
+                {card.name}.
+              </Text>
+              <Button title={`Send ${DESK_SETUP_SOL} SOL and set up`} icon="flash-outline" loading={setup.busy} onPress={runSetup} style={{ marginTop: 4 }} />
+              {setup.error ? <Text style={{ color: colors.danger, fontFamily: fonts.body, fontSize: 13 }}>{setup.error}</Text> : null}
+            </View>
+          ) : stocks.error ? (
+            <Text style={{ color: colors.danger, fontFamily: fonts.body, fontSize: 13, marginTop: 4 }}>{stocks.error}</Text>
+          ) : null}
           <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, lineHeight: 19, marginTop: 6 }}>
             Pay a {formatUsd(4.3)} bill in USDC or SOL and the shop gets {formatUsd(4.3)}; the other {formatUsd(0.7)} up to {formatUsd(5)}{" "}
             buys {pref.symbol} on Solana devnet, paid in the same currency and priced live from{" "}

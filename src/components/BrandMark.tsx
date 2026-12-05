@@ -1,7 +1,7 @@
 import Svg, { Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { colors } from "./ui";
 
-/** App mark ("the card that taps"): a tilted card face sending green contactless waves from its edge, on a Night Ink tile. Same geometry as docs/brand/mark.svg. */
+/** App mark ("the card that taps"): a tilted card face sending green contactless waves from its edge. No tile, so it sits on any background. Same geometry as docs/brand/symbol.svg. */
 export function BrandMark({ size = 32 }: { size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
@@ -11,7 +11,6 @@ export function BrandMark({ size = 32 }: { size?: number }) {
           <Stop offset="1" stopColor="#14C98A" />
         </LinearGradient>
       </Defs>
-      <Rect width={100} height={100} rx={30} fill={colors.bg} />
       <G transform="rotate(-14 40 52)">
         <Rect x={12} y={34} width={52} height={33} rx={6} fill="url(#brandmark-card)" />
         <Rect x={18} y={55.5} width={16} height={5} rx={2.5} fill="#FFFFFF" fillOpacity={0.85} />

@@ -28,4 +28,4 @@ export {
   type PreparedWallet,
 } from "./wallet";
 export { generatePhrase, isValidPhrase, normalisePhrase, parsePrivateKey, quizPositions, seedFromPhrase } from "./keys";
-export { getBalances, payUrl, findByReference, requestAirdrop, MOCK_CHAIN } from "./chain";
+export { getBalances, payUrl, findByReference, requestAirdrop, getWalletHistory, MOCK_CHAIN, type ChainPayment } from "./chain";

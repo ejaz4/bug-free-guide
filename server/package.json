@@ -1,0 +1,17 @@
+{
+  "name": "solana-swipe-epos",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev -H 0.0.0.0 -p 4100",
+    "build": "next build",
+    "start": "next start -H 0.0.0.0 -p 4100",
+    "tunnel": "cloudflared tunnel --no-autoupdate --protocol http2 run --url http://localhost:4100 solana-swipe-epos",
+    "tunnel:quick": "cloudflared tunnel --no-autoupdate --protocol http2 --url http://localhost:4100 --metrics localhost:4101"
+  },
+  "dependencies": {
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

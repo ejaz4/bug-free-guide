@@ -4,13 +4,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions, type FlatList } from "react-native";
+import { Linking, Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions, type FlatList } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrandMark } from "@/components/BrandMark";
 import { ReadyToPay } from "@/components/ReadyToPay";
 import { CARD_RATIO, WallCard } from "@/components/WallCard";
 import { colors, fonts } from "@/components/ui";
+import { explorerTxUrl } from "@/config";
 import { formatMoney, timeAgo } from "@/lib/format";
 import { setPendingPayUrl } from "@/lib/pendingPay";
 import { cancelScan, getNfcState, openNfcSettings, readSolanaUrl, type NfcState } from "@/lib/reader";
@@ -26,7 +27,6 @@ export default function Home() {
   const { width: W } = useWindowDimensions();
   const { cards, selectedId, defaultId, balances, loaded } = useCards();
   const { displayName } = useSettings();
-  const activity = useActivity();
   const listRef = useRef<FlatList<CardMeta>>(null);
   const scrollX = useSharedValue(0);
   const [nfc, setNfc] = useState<NfcState | null>(null);
@@ -35,6 +35,7 @@ export default function Home() {
   const snap = itemW + GAP;
   const side = (W - itemW) / 2;
   const selected = cardById(selectedId) ?? cardById(defaultId) ?? cards[0] ?? null;
+  const activity = useActivity(selected?.address); // the card in front's own activity
 
   useEffect(() => {
     loadCards();
@@ -99,10 +100,9 @@ export default function Home() {
       >
         {/* Top app bar */}
         <View style={{ paddingHorizontal: 20, height: 56, flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <BrandMark size={28} />
-          <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 22, flex: 1 }} numberOfLines={1}>
-            Solana Swipe
-          </Text>
+          <View accessible accessibilityRole="header" accessibilityLabel="Solana Swipe" style={{ flex: 1 }}>
+            <BrandMark size={36} />
+          </View>
           <Pressable
             onPress={() => router.push("/settings")}
             accessibilityLabel="Settings"
@@ -181,10 +181,29 @@ export default function Home() {
             <View>
               {activity.slice(0, 8).map((a) => {
                 const received = a.kind === "received";
-                const card = cardById(a.cardId);
                 const name = a.label.replace(/^From /, "");
+                // Real on-chain payments open in Solana Explorer; demo ones (mock chain, or bills marked paid by hand) don't.
+                const onChain = !MOCK_CHAIN && !!a.signature && !a.signature.startsWith("demo-");
                 return (
-                  <View key={a.id} style={{ flexDirection: "row", alignItems: "center", gap: 16, minHeight: 72 }}>
+                  <Pressable
+                    key={a.id}
+                    disabled={!onChain}
+                    onPress={() => a.signature && Linking.openURL(explorerTxUrl(a.signature))}
+                    accessibilityRole={onChain ? "link" : undefined}
+                    accessibilityHint={onChain ? "Opens this payment in Solana Explorer" : undefined}
+                    android_ripple={onChain ? { color: colors.raised } : undefined}
+                    style={({ pressed }) => ({
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 16,
+                      minHeight: 72,
+                      marginHorizontal: -12,
+                      paddingHorizontal: 12,
+                      borderRadius: 16,
+                      overflow: "hidden",
+                      backgroundColor: pressed ? colors.raised : "transparent",
+                    })}
+                  >
                     <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, alignItems: "center", justifyContent: "center" }}>
                       <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 15 }}>
                         {name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
@@ -195,15 +214,20 @@ export default function Home() {
                         {name}
                       </Text>
                       <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 14 }}>
-                        {received ? "Received" : "Paid"}
-                        {card ? ` · ${card.name}` : ""} · {timeAgo(a.ts)}
+                        {received ? "Received" : "Paid"} · {timeAgo(a.ts)}
+                        {onChain ? (
+                          <>
+                            {"  "}
+                            <Ionicons name="open-outline" size={13} color={colors.faint} />
+                          </>
+                        ) : null}
                       </Text>
                     </View>
                     <Text style={{ color: received ? colors.positive : colors.text, fontFamily: fonts.semibold, fontSize: 16, fontVariant: ["tabular-nums"] }}>
                       {received ? "+" : "−"}
                       {formatMoney(a.amount, a.asset)}
                     </Text>
-                  </View>
+                  </Pressable>
                 );
               })}
             </View>
