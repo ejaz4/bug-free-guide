@@ -80,13 +80,17 @@ export type ParsedPrivateKey = { seed: Uint8Array; publicKey?: Uint8Array };
  * Accepts the formats other wallets export:
  *  - base58 64-byte secret key (Phantom "Export private key", Solflare)
  *  - JSON byte array of 64 (Solana CLI keypair file) or 32 numbers
- *  - base58 32-byte seed
+ *  - JSON array of 32 numbers (a raw seed)
+ * A bare base58 32-byte value is refused: that's what a wallet *address* looks like, and
+ * treating it as a key would silently create a different, empty wallet.
  * Returns the 32-byte seed (+ the embedded public key when present, to verify).
  */
 export function parsePrivateKey(input: string): ParsedPrivateKey {
   const s = input.trim();
   let bytes: Uint8Array;
+  let fromJson = false;
   if (s.startsWith("[")) {
+    fromJson = true;
     const arr = JSON.parse(s);
     if (!Array.isArray(arr) || arr.some((x) => typeof x !== "number" || x < 0 || x > 255)) throw new Error("Not a key");
     bytes = Uint8Array.from(arr);
@@ -98,7 +102,10 @@ export function parsePrivateKey(input: string): ParsedPrivateKey {
     }
   }
   if (bytes.length === 64) return { seed: bytes.slice(0, 32), publicKey: bytes.slice(32) };
-  if (bytes.length === 32) return { seed: bytes };
+  if (bytes.length === 32 && fromJson) return { seed: bytes };
+  if (bytes.length === 32) {
+    throw new Error("That's a wallet address, not a private key. The private key is longer (about 88 characters).");
+  }
   throw new Error("That doesn't look like a private key.");
 }
 

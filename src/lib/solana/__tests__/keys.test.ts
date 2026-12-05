@@ -53,6 +53,10 @@ describe("private key import", () => {
     expect(hex(r.seed)).toBe(hex(seed));
   });
 
+  it("refuses a wallet address pasted as a key", () => {
+    expect(() => parsePrivateKey("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM")).toThrow(/wallet address/);
+  });
+
   it("rejects junk", () => {
     expect(() => parsePrivateKey("hello world")).toThrow();
     expect(() => parsePrivateKey("[1,2,3]")).toThrow();
