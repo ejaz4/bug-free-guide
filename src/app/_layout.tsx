@@ -14,9 +14,11 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: colors.bg },
         }}
       >
-        <Stack.Screen name="index" options={{ title: "Solana Swipe" }} />
-        <Stack.Screen name="receive" options={{ title: "Receive" }} />
+        <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="pay" options={{ title: "Pay" }} />
+        <Stack.Screen name="request" options={{ title: "Request" }} />
+        <Stack.Screen name="terminal" options={{ headerShown: false }} />
+        <Stack.Screen name="settings" options={{ title: "Settings" }} />
         <Stack.Screen name="dev" options={{ title: "Dev" }} />
       </Stack>
       <StatusBar style="light" />
