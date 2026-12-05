@@ -1,4 +1,5 @@
 # Solana Swipe
+hi
 
 An Android app that lets people with Solana wallets pay each other by tapping phones over NFC.
 It has three modes: **Pay**, **Receive** and **Merchant**. Everything settles on the Solana chain.
