@@ -46,12 +46,24 @@ function getSession(): Promise<HCESessionT> {
 
 /** Start (or switch) broadcasting `url` as an NDEF URI record. */
 export async function startBroadcast(url: string, onEvent?: (e: HceEvent) => void) {
+  await startBroadcastContent(url, "url", onEvent);
+}
+
+/**
+ * Start (or switch) broadcasting arbitrary `text` as an NDEF Text record.
+ * Used by the transit demo, whose protocol messages (lib/transit/protocol.ts)
+ * are JSON, not URLs.
+ */
+export async function startBroadcastText(text: string, onEvent?: (e: HceEvent) => void) {
+  await startBroadcastContent(text, "text", onEvent);
+}
+
+async function startBroadcastContent(content: string, kind: "url" | "text", onEvent?: (e: HceEvent) => void) {
   const session = await getSession();
   const { NFCTagType4, NFCTagType4NDEFContentType } = hce!;
   handler = onEvent ?? null;
-  await session.setApplication(
-    new NFCTagType4({ type: NFCTagType4NDEFContentType.URL, content: url, writable: false }),
-  );
+  const type = kind === "url" ? NFCTagType4NDEFContentType.URL : NFCTagType4NDEFContentType.Text;
+  await session.setApplication(new NFCTagType4({ type, content, writable: false }));
   if (!session.enabled) await session.setEnabled(true);
 }
 

@@ -20,6 +20,9 @@ export default function RootLayout() {
         <Stack.Screen name="terminal" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
         <Stack.Screen name="dev" options={{ title: "Dev" }} />
+        <Stack.Screen name="transit/index" options={{ title: "Transit demo" }} />
+        <Stack.Screen name="transit/rider" options={{ title: "Rider" }} />
+        <Stack.Screen name="transit/validator" options={{ title: "Validator" }} />
       </Stack>
       <StatusBar style="light" />
     </GestureHandlerRootView>

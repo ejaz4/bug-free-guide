@@ -113,6 +113,12 @@ export default function Home() {
               style={{ flex: 1, minHeight: 72 }}
             />
           </View>
+          <Button
+            title="Transit demo"
+            icon="▤"
+            variant="ghost"
+            onPress={() => router.push("/transit")}
+          />
         </View>
 
         <View style={{ gap: 12 }}>
