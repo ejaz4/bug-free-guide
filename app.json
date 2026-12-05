@@ -6,18 +6,18 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "solanaswipe",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#0B0B0F"
     },
     "android": {
       "package": "com.solanaswipe.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#0B0B0F"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
@@ -27,7 +27,9 @@
       [
         "./plugins/withReactNativeHce",
         {
-          "appIds": ["D2760000850101"]
+          "appIds": [
+            "D2760000850101"
+          ]
         }
       ],
       [
@@ -35,7 +37,27 @@
         {
           "nfcPermission": "Allow $(PRODUCT_NAME) to use NFC for tap-to-pay"
         }
+      ],
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow $(PRODUCT_NAME) to scan payment QR codes",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
       ]
+    ],
+    "backgroundColor": "#0B0B0F",
+    "platforms": [
+      "android"
     ]
   }
 }

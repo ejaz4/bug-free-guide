@@ -11,13 +11,14 @@ import {
 } from "react-native";
 
 export const colors = {
-  bg: "#F6F6F4",
-  card: "#FFFFFF",
-  text: "#111111",
-  muted: "#6B6B6B",
-  border: "#E3E3E0",
-  accent: "#1F7A5C",
-  danger: "#C23B32",
+  bg: "#0B0B0F",
+  card: "#16161D",
+  text: "#F5F5F7",
+  muted: "#8A8A99",
+  border: "#2A2A35",
+  accent: "#14F195",
+  danger: "#FF5C5C",
+  onAccent: "#04110B",
 };
 
 export function Screen({ children }: { children: ReactNode }) {
@@ -42,7 +43,7 @@ type ButtonProps = {
 export function Button({ title, onPress, variant = "primary", disabled }: ButtonProps) {
   const bg =
     variant === "primary" ? colors.accent : variant === "danger" ? colors.danger : colors.card;
-  const fg = variant === "secondary" ? colors.text : "#FFFFFF";
+  const fg = variant === "primary" ? colors.onAccent : colors.text;
   return (
     <Pressable
       onPress={onPress}
@@ -137,7 +138,7 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
     fontSize: 12,
     color: colors.text,
-    backgroundColor: "#ECECE8",
+    backgroundColor: "#1E1E27",
     padding: 10,
     borderRadius: 8,
   },
