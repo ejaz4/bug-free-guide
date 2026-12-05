@@ -158,12 +158,6 @@ export default function Home() {
           <View style={{ marginTop: 4 }}>
             <ReadyToPay nfc={nfc} onPress={() => router.push("/pay")} onEnableNfc={openNfcSettings} />
           </View>
-          <Button
-            title="Transit demo"
-            icon="▤"
-            variant="ghost"
-            onPress={() => router.push("/transit")}
-          />
         </View>
 
         {/* Things you can do, as wallet tiles */}
@@ -173,6 +167,12 @@ export default function Home() {
             title="Receive money"
             subtitle={`Ask someone to pay ${selected?.name ?? "your card"}`}
             onPress={() => router.push("/request")}
+          />
+          <Tile
+            icon="subway"
+            title="Transit demo"
+            subtitle="Tap in and out with NFC"
+            onPress={() => router.push("/transit")}
           />
         </View>
 
