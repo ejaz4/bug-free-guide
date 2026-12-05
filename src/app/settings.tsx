@@ -123,8 +123,8 @@ export default function Settings() {
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
-          placeholder="http://ll-uow-010186:4000"
-          hint="Merchant bills and round-up investing. Over Tailscale use your laptop's name or 100.x address with :4000."
+          placeholder="https://merchant.ceccun.cloud"
+          hint="Merchant bills and round-up investing. For a laptop over Tailscale use its name or 100.x address with :4000."
         />
         <Button title={test.busy ? "Testing…" : "Test connection"} icon="pulse-outline" variant="secondary" onPress={runTest} loading={test.busy} />
         {test.result ? <Status text={test.result} tone={test.ok ? "neutral" : "error"} /> : null}

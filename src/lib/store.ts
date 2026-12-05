@@ -57,7 +57,12 @@ const DEFAULT_SETTINGS: Settings = {
 const settingsStore = createStore<Settings>(DEFAULT_SETTINGS);
 
 SecureStore.getItemAsync(SETTINGS_KEY)
-  .then((raw) => raw && settingsStore.set({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) }))
+  .then((raw) => {
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (!saved.apiUrl || saved.apiUrl === "http://localhost:3000") delete saved.apiUrl; // old built-in default
+    settingsStore.set({ ...DEFAULT_SETTINGS, ...saved });
+  })
   .catch(() => {});
 
 export const useSettings = () => useStore(settingsStore);

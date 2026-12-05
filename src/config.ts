@@ -1,6 +1,6 @@
 /** Build-time defaults. Settings can override apiUrl / terminalId at runtime. */
 export const ENV = {
-  apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000",
+  apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "https://merchant.ceccun.cloud",
   terminalId: process.env.EXPO_PUBLIC_TERMINAL_ID ?? "T1",
   rpcUrl: process.env.EXPO_PUBLIC_RPC_URL ?? "https://api.devnet.solana.com",
 };
