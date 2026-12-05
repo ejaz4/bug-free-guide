@@ -14,6 +14,7 @@ import { PaidCelebration } from "@/components/PaidCelebration";
 import { SwipeToPay } from "@/components/SwipeToPay";
 import { Button, Label, Screen, Status, colors, fonts, radius, type } from "@/components/ui";
 import { explorerTxUrl } from "@/config";
+import { MOCK_CHAIN } from "@/lib/solana";
 import { formatMoney, formatSol, formatUsdc, shortAddress } from "@/lib/format";
 import { takePendingPayUrl } from "@/lib/pendingPay";
 import { cancelScan, getNfcState, openNfcSettings, readSolanaUrl, type NfcState } from "@/lib/reader";
@@ -124,15 +125,20 @@ export default function Pay() {
       <PaidCelebration
         title="Paid"
         amount={formatMoney(req.amount, req.asset)}
-        subtitle={`to ${req.label ?? shortAddress(req.recipient)} · with ${paidWith.name}`}
+        subtitle={`to ${req.label ?? shortAddress(req.recipient)}`}
         artSeed={paidWith.address}
+        cardName={paidWith.name}
         actionLabel="Done"
         onAction={() => router.back()}
       >
-        <Pressable onPress={() => Linking.openURL(explorerTxUrl(signature))} hitSlop={12} style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Text style={{ color: "#fff", fontSize: 16, fontFamily: fonts.bold, textDecorationLine: "underline" }}>View on Solana Explorer</Text>
-          <Ionicons name="open-outline" size={16} color="#fff" />
-        </Pressable>
+        {MOCK_CHAIN ? (
+          <Text style={{ color: colors.faint, fontSize: 14, fontFamily: fonts.body, marginTop: 6 }}>Demo payment, not on chain</Text>
+        ) : (
+          <Pressable onPress={() => Linking.openURL(explorerTxUrl(signature))} hitSlop={12} style={{ marginTop: 14, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text style={{ color: "#fff", fontSize: 16, fontFamily: fonts.bold, textDecorationLine: "underline" }}>View on Solana Explorer</Text>
+            <Ionicons name="open-outline" size={16} color="#fff" />
+          </Pressable>
+        )}
       </PaidCelebration>
     );
   }
@@ -158,9 +164,9 @@ export default function Pay() {
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 28 }}>
             <NfcPulse size={110} active={!confirm} />
             <View style={{ alignItems: "center", gap: 6 }}>
-              <Text style={[type.title, { color: colors.text }]}>Ready to pay</Text>
+              <Text style={[type.title, { color: colors.text, textAlign: "center" }]}>Hold near reader to pay</Text>
               <Text style={{ color: colors.muted, fontSize: 17, textAlign: "center", fontFamily: fonts.body }}>
-                Hold the back of your phone against theirs.
+                Back of your phone against their phone or till.
               </Text>
             </View>
           </View>
@@ -219,11 +225,10 @@ export default function Pay() {
             >
               <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line }} />
               <View style={{ alignItems: "center", gap: 2 }}>
-                <Text style={{ color: colors.muted, fontSize: 16, fontFamily: fonts.semibold }}>Pay</Text>
                 <Text style={[type.heading, { color: colors.text, textAlign: "center", fontSize: 22 }]} numberOfLines={2}>
                   {confirm.req.label ?? shortAddress(confirm.req.recipient)}
                 </Text>
-                <Text style={{ color: colors.text, fontSize: 84, lineHeight: 88, fontFamily: fonts.display, letterSpacing: 1 }} adjustsFontSizeToFit numberOfLines={1}>
+                <Text style={{ color: colors.text, fontSize: 60, lineHeight: 68, fontFamily: fonts.display, letterSpacing: -1.8 }} adjustsFontSizeToFit numberOfLines={1}>
                   {formatMoney(confirm.req.amount, confirm.req.asset)}
                 </Text>
                 {confirm.req.message ? (

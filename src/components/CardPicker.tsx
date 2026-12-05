@@ -1,5 +1,6 @@
 // Compact card row for Pay / Receive: tap a card to make it the one that pays
 // (or receives). The selected card carries the amber focus outline.
+import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { CardArt } from "./CardArt";
@@ -29,23 +30,21 @@ export function CardPicker({ label = "Paying with", disabled }: { label?: string
               accessibilityRole="radio"
               accessibilityState={{ selected: on }}
               accessibilityLabel={`${c.name}${c.id === defaultId ? ", default" : ""}`}
-              style={{
-                width: 132,
-                borderRadius: radius.md + 3,
-                borderWidth: 3,
-                borderColor: on ? colors.accent : "transparent",
-                padding: 3,
-                opacity: on ? 1 : 0.6,
-              }}
+              style={{ width: 128, opacity: on ? 1 : 0.5 }}
             >
-              <View style={{ height: 70, borderRadius: radius.md - 2, overflow: "hidden" }}>
+              <View style={{ height: 81, borderRadius: 12, overflow: "hidden" }}>
                 <CardArt seed={c.address} />
+                {on ? (
+                  <View style={{ position: "absolute", top: 6, right: 6, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" }}>
+                    <Ionicons name="checkmark" size={16} color={colors.onAccent} />
+                  </View>
+                ) : null}
               </View>
-              <View style={{ paddingHorizontal: 4, paddingTop: 6 }}>
-                <Text style={{ color: colors.text, fontFamily: fonts.bold, fontSize: 14 }} numberOfLines={1}>
+              <View style={{ paddingHorizontal: 2, paddingTop: 8 }}>
+                <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 14 }} numberOfLines={1}>
                   {c.name}
                 </Text>
-                <Text style={{ color: colors.muted, fontFamily: fonts.semibold, fontSize: 12 }}>
+                <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 12 }}>
                   {b ? `£${formatUsdc(b.usdc)}` : "…"}
                   {c.id === defaultId ? " · Default" : ""}
                 </Text>

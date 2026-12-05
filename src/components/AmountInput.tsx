@@ -21,7 +21,7 @@ export function AmountInput({
   return (
     <Pressable onPress={() => ref.current?.focus()} style={{ paddingVertical: 20, alignItems: "center" }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "center" }}>
-        {asset === "USDC" && <Text style={[type.hero, dim, { fontSize: 64 }]}>{DISPLAY_CURRENCY}</Text>}
+        {asset === "USDC" && <Text style={[type.hero, dim, { fontSize: 48, lineHeight: 80 }]}>{DISPLAY_CURRENCY}</Text>}
         <TextInput
           ref={ref}
           value={value}
@@ -32,9 +32,9 @@ export function AmountInput({
           selectionColor={colors.accent}
           autoFocus={autoFocus}
           maxLength={12}
-          style={[type.hero, { color: colors.text, minWidth: 60, padding: 0, textAlign: "left", fontSize: 96, lineHeight: 104 }]}
+          style={[type.hero, { color: colors.text, minWidth: 60, padding: 0, textAlign: "left", fontSize: 72, lineHeight: 80, letterSpacing: -2 }]}
         />
-        {asset === "SOL" && <Text style={[type.hero, dim, { fontSize: 40, marginLeft: 8 }]}>SOL</Text>}
+        {asset === "SOL" && <Text style={[type.hero, dim, { fontSize: 30, marginLeft: 8 }]}>SOL</Text>}
       </View>
       <Text style={{ color: colors.muted, fontSize: 15, marginTop: 4, fontFamily: fonts.semibold }}>paid in {asset}</Text>
     </Pressable>

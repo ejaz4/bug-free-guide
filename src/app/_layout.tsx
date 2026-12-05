@@ -1,16 +1,28 @@
+import {
+  MomoTrustSans_400Regular,
+  MomoTrustSans_500Medium,
+  MomoTrustSans_600SemiBold,
+  MomoTrustSans_700Bold,
+  useFonts,
+} from "@expo-google-fonts/momo-trust-sans";
 import { Stack } from "expo-router";
+import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { colors, fonts } from "@/components/ui";
 
 export default function RootLayout() {
+  // Embedded at build time via the expo-font plugin; loaded at runtime too so a
+  // dev build made before Sora was added still renders it.
+  const [loaded] = useFonts({ MomoTrustSans_400Regular, MomoTrustSans_500Medium, MomoTrustSans_600SemiBold, MomoTrustSans_700Bold });
+  if (!loaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.bg },
           headerTintColor: colors.text,
-          headerTitleStyle: { fontFamily: fonts.bold, fontSize: 18 },
+          headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 20 },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.bg },
         }}

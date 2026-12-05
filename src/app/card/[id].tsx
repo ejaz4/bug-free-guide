@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Linking, Pressable, Switch, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
@@ -10,11 +10,10 @@ import { CardArt } from "@/components/CardArt";
 import { Button, Field, Label, Screen, colors, fonts, radius, type } from "@/components/ui";
 import { explorerAddressUrl } from "@/config";
 import { formatSol, formatUsdc } from "@/lib/format";
-import { renameCard, selectCard, setDefaultCard, useCards } from "@/lib/store";
+import { renameCard, setDefaultCard, useCards } from "@/lib/store";
 
 export default function CardDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const router = useRouter();
   const { cards, defaultId, balances } = useCards();
   const card = cards.find((c) => c.id === id);
   const [name, setName] = useState(card?.name ?? "");
@@ -39,18 +38,7 @@ export default function CardDetail() {
   };
 
   return (
-    <Screen
-      footer={
-        <Button
-          title={`Pay with ${card.name}`}
-          icon="radio-outline"
-          onPress={() => {
-            selectCard(card.id);
-            router.replace("/pay");
-          }}
-        />
-      }
-    >
+    <Screen>
       <Stack.Screen options={{ title: card.name }} />
       <View style={{ aspectRatio: 1.6, borderRadius: radius.lg, overflow: "hidden" }}>
         <CardArt seed={card.address} />
@@ -64,7 +52,7 @@ export default function CardDetail() {
           <Rect width="100%" height="100%" fill="url(#detailScrim)" />
         </Svg>
         <View style={{ position: "absolute", left: 18, bottom: 14 }}>
-          <Text style={{ color: "#fff", fontFamily: fonts.display, fontSize: 56, lineHeight: 58, letterSpacing: 0.5 }}>
+          <Text style={{ color: "#fff", fontFamily: fonts.display, fontSize: 44, lineHeight: 50, letterSpacing: -1.2 }}>
             {b ? `£${formatUsdc(b.usdc)}` : "£—"}
           </Text>
           <Text style={{ color: "#fff", opacity: 0.85, fontFamily: fonts.semibold, fontSize: 14 }}>{b ? `${formatSol(b.sol)} SOL for fees` : "…"}</Text>

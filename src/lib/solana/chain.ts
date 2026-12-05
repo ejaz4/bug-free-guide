@@ -36,7 +36,8 @@ function mockBalances(address: string): Balances {
   if (!b) {
     let h = 0;
     for (const ch of address) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    b = mock.balances.size === 0 ? { sol: 2.5, usdc: 125 } : { sol: 0.5 + (h % 40) / 10, usdc: 20 + (h % 90000) / 100 };
+    // deterministic per address, so every reload shows the same demo balances
+    b = { sol: 0.5 + (h % 40) / 10, usdc: 40 + (h % 46000) / 100 };
     mock.balances.set(address, b);
   }
   return b;

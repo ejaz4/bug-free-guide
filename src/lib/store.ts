@@ -2,7 +2,7 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { ENV } from "@/config";
-import { createWallet, getBalances, getWalletAddress, MAIN_WALLET_ID, type Asset, type Balances } from "@/lib/solana";
+import { createWallet, getBalances, getWalletAddress, MAIN_WALLET_ID, type Asset, type Balances, type PreparedWallet } from "@/lib/solana";
 
 function createStore<T>(initial: T) {
   let state = initial;
@@ -131,9 +131,9 @@ export function loadCards() {
   return loading;
 }
 
-export async function createCard(name: string): Promise<CardMeta> {
+export async function createCard(name: string, prepared?: PreparedWallet): Promise<CardMeta> {
   await loadCards();
-  const { id, address } = await createWallet();
+  const { id, address } = await createWallet(prepared);
   const card: CardMeta = { id, name: name.trim() || "New card", address, createdAt: Date.now() };
   cardsStore.set((s) => ({ ...s, cards: [...s.cards, card], defaultId: s.defaultId ?? id, selectedId: id }));
   persistCards();

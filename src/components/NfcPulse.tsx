@@ -18,7 +18,7 @@ import { colors } from "./ui";
 function Ring({ progress, size, color }: { progress: SharedValue<number>; size: number; color: string }) {
   const style = useAnimatedStyle(() => ({
     transform: [{ scale: 1 + progress.value * 0.9 }],
-    opacity: (1 - progress.value) * 0.7,
+    opacity: (1 - progress.value) * 0.45,
   }));
   return (
     <Animated.View
@@ -54,7 +54,7 @@ export function NfcPulse({ active = true, tapped = false, size = 120 }: { active
     });
   }, [active, tapped]);
 
-  const color = colors.accent;
+  const color = colors.faint;
   return (
     <View style={{ width: size * 2, height: size * 2, alignItems: "center", justifyContent: "center" }}>
       <Ring progress={r1} size={size} color={color} />
@@ -65,16 +65,14 @@ export function NfcPulse({ active = true, tapped = false, size = 120 }: { active
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: tapped ? colors.accent : colors.accentDim,
+          backgroundColor: tapped ? colors.accent : colors.raised,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <Ionicons
-          name={tapped ? "checkmark" : "radio-outline"}
-          size={size * 0.45}
-          color={tapped ? colors.onAccent : colors.accent}
-        />
+        <View style={{ transform: [{ rotate: tapped ? "0deg" : "90deg" }] }}>
+          <Ionicons name={tapped ? "checkmark" : "wifi"} size={size * 0.45} color={tapped ? colors.onAccent : colors.accent} />
+        </View>
       </View>
     </View>
   );

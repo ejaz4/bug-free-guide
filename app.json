@@ -58,11 +58,10 @@
         "expo-font",
         {
           "fonts": [
-            "node_modules/@expo-google-fonts/bebas-neue/400Regular/BebasNeue_400Regular.ttf",
-            "node_modules/@expo-google-fonts/manrope/500Medium/Manrope_500Medium.ttf",
-            "node_modules/@expo-google-fonts/manrope/600SemiBold/Manrope_600SemiBold.ttf",
-            "node_modules/@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf",
-            "node_modules/@expo-google-fonts/manrope/800ExtraBold/Manrope_800ExtraBold.ttf"
+            "node_modules/@expo-google-fonts/momo-trust-sans/400Regular/MomoTrustSans_400Regular.ttf",
+            "node_modules/@expo-google-fonts/momo-trust-sans/500Medium/MomoTrustSans_500Medium.ttf",
+            "node_modules/@expo-google-fonts/momo-trust-sans/600SemiBold/MomoTrustSans_600SemiBold.ttf",
+            "node_modules/@expo-google-fonts/momo-trust-sans/700Bold/MomoTrustSans_700Bold.ttf"
           ]
         }
       ]

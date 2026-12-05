@@ -52,10 +52,20 @@ export function getSigner(id: string = MAIN_WALLET_ID): Promise<KeyPairSigner> {
   return p;
 }
 
-/** Create a brand-new wallet and return its id and address. */
-export async function createWallet(): Promise<{ id: string; address: Base58Address }> {
+export type PreparedWallet = { seedHex: string; address: Base58Address };
+
+/** Generate a wallet in memory (nothing stored yet), e.g. to preview it. */
+export async function prepareWallet(): Promise<PreparedWallet> {
+  const seed = crypto.getRandomValues(new Uint8Array(32));
+  const signer = await createKeyPairSignerFromPrivateKeyBytes(seed);
+  return { seedHex: bytesToHex(seed), address: signer.address };
+}
+
+/** Store a wallet (a prepared one, or a fresh one) and return its id and address. */
+export async function createWallet(prepared?: PreparedWallet): Promise<{ id: string; address: Base58Address }> {
   const id = newWalletId();
-  await SecureStore.setItemAsync(seedKey(id), bytesToHex(crypto.getRandomValues(new Uint8Array(32))));
+  const p = prepared ?? (await prepareWallet());
+  await SecureStore.setItemAsync(seedKey(id), p.seedHex);
   const signer = await getSigner(id);
   return { id, address: signer.address };
 }

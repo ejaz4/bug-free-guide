@@ -150,10 +150,11 @@ export default function Terminal() {
   if (phase.name === "paid") {
     return (
       <PaidCelebration
-        title="Paid ✓"
+        title="Paid"
         amount={formatMoney(phase.order.amount)}
         subtitle={[phase.order.label, phase.payer && `from ${shortAddress(phase.payer)}`].filter(Boolean).join(" · ")}
         artSeed={defaultCard()?.address ?? phase.order.id}
+        cardName={defaultCard()?.name}
         actionLabel="Next customer"
         onAction={() => setPhase({ name: "waiting" })}
       />
@@ -189,11 +190,9 @@ export default function Terminal() {
     return shell(
       <>
         <View style={{ alignItems: "center", gap: 4, marginTop: 8 }}>
-          <Text style={{ color: expired ? colors.danger : colors.accent, fontSize: 34, fontFamily: fonts.display, letterSpacing: 2 }}>
-            {expired ? "Expired" : "Tap to pay"}
-          </Text>
+          {expired ? <Status tone="error" text="This order expired before it was paid." /> : null}
           <Text
-            style={{ color: colors.text, fontSize: 120, lineHeight: 122, fontFamily: fonts.display, letterSpacing: 1 }}
+            style={{ color: colors.text, fontSize: 80, lineHeight: 90, fontFamily: fonts.display, letterSpacing: -2.5 }}
             adjustsFontSizeToFit
             numberOfLines={1}
           >

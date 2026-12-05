@@ -11,17 +11,17 @@ Mode: Operate (consumer payments app, Android). Audience: everyday people paying
 
 ## Direction contract
 
-THESIS: Your wallets are a wall of titled cards; the focused card is the one that pays. Refuses the neobank default of one static hero card plus a grey feed.
+THESIS: A wallet that feels like Google Wallet on the Solana rail: one centred card at a time with its neighbours' edges showing, and nothing to press to pay. Refuses buttons that ask "pay with…", focus rings, glows and decorative chrome.
 
-OWN-WORLD: Deep neutral ground #0B0E13 with layered surfaces #151922 / #1F2430; text #E6E6E6 / #A4A9B3. Every card is full-bleed poster art generated from its own address, the only saturated colour on screen. One warm amber #FFC857 marks focus, selection and the primary action, nothing else. Row headings in tall condensed caps (Bebas Neue), body in Manrope. Icons from Ionicons only.
+OWN-WORLD (user-pinned: Google Wallet feel, Solana colours, Momo Trust Sans): Material 3 dark tonal surfaces #121116 / #1C1B21 / #27262D, outline #36343D, text #ECE9F1 / #ADA9B8. Solana green #14F195 is the only action colour (primary pills, the contactless mark, selection checks, the Paid check); purple tonal containers #2A2338 / #E6DAFF carry secondary actions. Card faces are smooth Solana-family gradients with one soft bloom (no illustration). One type family, Momo Trust Sans (400–700). Icons from Ionicons only.
 
-STORY: Opening the app, you see your cards as a row; swiping focuses one, which grows, lifts, outlines in amber and reveals its balance, while the rest dim. Pay, Receive and Merchant act on the focused card. The default card is focused whenever you pay; swiping uses another just once. Paid fills the screen with the paying card's art.
+STORY: Open the app and your default card is centred, ready: "Hold near reader to pay" sits under it and the reader is already armed. Swipe to centre a different card to pay with it once; after paying, the default card is back. A tag read opens the swipe-to-pay sheet; Paid shows a green check, the amount and the card that paid.
 
-FIRST VIEWPORT: Top bar (wordmark left, devnet chip, settings icon right). "YOUR CARDS" row: focused card ~78% width, 16:10, art + name + DEFAULT chip + balance; neighbours peek dimmed; trailing "New card" tile. Amber full-width "PAY WITH <CARD>" button, then Receive / Merchant surface buttons. "PAY AGAIN" tile row and "RECENT" list below.
+FIRST VIEWPORT: Top app bar (brand mark, "Solana Swipe", avatar to settings). Centred ID-1 card carousel (card width = screen − 64dp, ~20dp of the previous / next card visible), page dots, then the contactless mark with "Hold near reader to pay" and "<card> · Default card". Tonal Receive / Merchant pills. "Recent activity" list. Devnet / demo-money note at the foot.
 
-FORM: Streaming title-card wall (catalog pop-culture-shelf-streaming-title-card-wall), chosen by the user from the bolder re-roll as a challenger, not my ordered list. seed:508631f882609e35
+FORM: Started from the streaming title-card wall (catalog pop-culture-shelf-streaming-title-card-wall) chosen from the bolder re-roll, then re-pinned by the user to a Google-Wallet-style carousel. seed:508631f882609e35
 
-SIGNATURE INTERACTION + MOTION: focus-to-select on the card row (scale 1→1.0 focused / 0.88 others, opacity 1 / 0.45, amber outline fades in, metadata reveals), driven by scroll position; Paid = the paying card's art expands to fill the screen with PAID in display caps. Exponential ease-out, no bounce.
+SIGNATURE INTERACTION + MOTION: swipe the carousel to centre a card (neighbours ease to 0.94 scale / 0.55 opacity); the contactless mark breathes while the reader is live; Paid springs a green check that draws itself, then the paying card slides up. Exponential ease-out.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 

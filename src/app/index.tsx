@@ -1,19 +1,24 @@
-// Home: the card wall. Swipe to focus a card; the focused card is the one that
-// pays. Pay / Receive / Merchant act on it. Pay again + recent activity below.
+// Home, wallet-style: cards in a centred carousel with the neighbours' edges
+// showing; the centred card is the one that pays. The NFC reader is armed while
+// Home is on screen, so you just hold the phone near a reader.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions, type FlatList } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CardArt } from "@/components/CardArt";
-import { NewCardTile, WallCard } from "@/components/WallCard";
-import { Badge, Button, RowHeading, colors, fonts, radius } from "@/components/ui";
+import { BrandMark } from "@/components/BrandMark";
+import { ReadyToPay } from "@/components/ReadyToPay";
+import { CARD_RATIO, NewCardTile, WallCard } from "@/components/WallCard";
+import { Button, colors, fonts } from "@/components/ui";
 import { formatMoney, timeAgo } from "@/lib/format";
+import { setPendingPayUrl } from "@/lib/pendingPay";
+import { cancelScan, getNfcState, openNfcSettings, readSolanaUrl, type NfcState } from "@/lib/reader";
 import { MOCK_CHAIN } from "@/lib/solana";
-import { cardById, loadCards, refreshBalances, selectCard, useActivity, useCards, type CardMeta } from "@/lib/store";
+import { cardById, loadCards, refreshBalances, selectCard, useActivity, useCards, useSettings, type CardMeta } from "@/lib/store";
 
 const GAP = 12;
+const PEEK = 20; // visible edge of the previous / next card
 type Item = CardMeta | { id: "__new" };
 
 export default function Home() {
@@ -21,11 +26,14 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const { width: W } = useWindowDimensions();
   const { cards, selectedId, defaultId, balances, loaded } = useCards();
+  const { displayName } = useSettings();
   const activity = useActivity();
   const listRef = useRef<FlatList<Item>>(null);
   const scrollX = useSharedValue(0);
+  const [nfc, setNfc] = useState<NfcState | null>(null);
+  const [page, setPage] = useState(0);
 
-  const itemW = Math.round(W * 0.78);
+  const itemW = W - 2 * (PEEK + GAP);
   const snap = itemW + GAP;
   const side = (W - itemW) / 2;
   const data: Item[] = useMemo(() => [...cards, { id: "__new" as const }], [cards]);
@@ -35,18 +43,42 @@ export default function Home() {
     loadCards();
   }, []);
 
+  // Armed reader: while Home is focused, wait for a Solana Pay tag and hand it to Pay.
   useFocusEffect(
     useCallback(() => {
       refreshBalances();
+      let cancelled = false;
+      (async () => {
+        const state = await getNfcState();
+        if (cancelled) return;
+        setNfc(state);
+        if (state !== "ready") return;
+        while (!cancelled) {
+          try {
+            const url = await readSolanaUrl();
+            if (cancelled) return;
+            setPendingPayUrl(url);
+            router.push("/pay");
+            return;
+          } catch {
+            if (cancelled) return;
+            await new Promise((r) => setTimeout(r, 600));
+          }
+        }
+      })();
+      return () => {
+        cancelled = true;
+        cancelScan();
+      };
     }, []),
   );
 
-  // Keep the wall's focus in step with the selection (e.g. reset to default after paying).
+  // Keep the carousel in step with the selection (e.g. back to the default after paying).
   useEffect(() => {
     const i = cards.findIndex((c) => c.id === selected?.id);
     if (i < 0) return;
-    const current = Math.round(scrollX.value / snap);
-    if (current !== i) listRef.current?.scrollToOffset({ offset: i * snap, animated: true });
+    setPage(i);
+    if (Math.round(scrollX.value / snap) !== i) listRef.current?.scrollToOffset({ offset: i * snap, animated: true });
   }, [selected?.id, cards.length, snap]);
 
   const onScroll = useAnimatedScrollHandler((e) => {
@@ -54,49 +86,39 @@ export default function Home() {
   });
 
   const settle = (x: number) => {
-    const card = cards[Math.round(x / snap)];
+    const i = Math.round(x / snap);
+    setPage(i);
+    const card = cards[i];
     if (card) selectCard(card.id);
   };
 
-  const people = useMemo(() => {
-    const seen = new Map<string, string>();
-    for (const a of activity) if (!seen.has(a.label)) seen.set(a.label, a.label.replace(/^From /, ""));
-    return [...seen.entries()].slice(0, 8);
-  }, [activity]);
+  const onNewTile = page >= cards.length;
+  const initials = displayName.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "SS";
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32, gap: 28 }}
-        refreshControl={
-          <RefreshControl refreshing={false} onRefresh={refreshBalances} tintColor={colors.accent} colors={[colors.accent]} progressBackgroundColor={colors.card} />
-        }
+        contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 32 }}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={refreshBalances} tintColor={colors.accent} colors={[colors.accent]} progressBackgroundColor={colors.card} />}
       >
-        <View style={{ paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          <View style={{ gap: 6 }}>
-            <Text style={{ color: colors.text, fontFamily: fonts.display, fontSize: 34, letterSpacing: 1.5, lineHeight: 36 }}>Solana Swipe</Text>
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              <Badge text="DEVNET" />
-              {MOCK_CHAIN && <Badge text="DEMO MONEY" tone="muted" />}
-            </View>
-          </View>
+        {/* Top app bar */}
+        <View style={{ paddingHorizontal: 20, height: 56, flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <BrandMark size={28} />
+          <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 22, flex: 1 }} numberOfLines={1}>
+            Solana Swipe
+          </Text>
           <Pressable
             onPress={() => router.push("/settings")}
             accessibilityLabel="Settings"
             hitSlop={8}
-            style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
+            style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.tonal, alignItems: "center", justifyContent: "center" }}
           >
-            <Ionicons name="settings-outline" size={22} color={colors.text} />
+            <Text style={{ color: colors.onTonal, fontFamily: fonts.semibold, fontSize: 15 }}>{initials}</Text>
           </Pressable>
         </View>
 
-        <View style={{ gap: 14 }}>
-          <View style={{ paddingHorizontal: 20, flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
-            <RowHeading>Your cards</RowHeading>
-            <Text style={{ color: colors.muted, fontFamily: fonts.semibold, fontSize: 13 }}>
-              {cards.length > 1 ? "Swipe to choose who pays" : "Add cards to split your money"}
-            </Text>
-          </View>
+        {/* Card carousel */}
+        <View style={{ marginTop: 16 }}>
           {loaded ? (
             <Animated.FlatList
               ref={listRef as any}
@@ -106,7 +128,7 @@ export default function Home() {
               showsHorizontalScrollIndicator={false}
               snapToInterval={snap}
               decelerationRate="fast"
-              contentContainerStyle={{ paddingHorizontal: side, paddingVertical: 8 }}
+              contentContainerStyle={{ paddingHorizontal: side, paddingVertical: 10 }}
               onScroll={onScroll}
               scrollEventThrottle={16}
               onMomentumScrollEnd={(e) => settle(e.nativeEvent.contentOffset.x)}
@@ -124,7 +146,6 @@ export default function Home() {
                       snap={snap}
                       scrollX={scrollX}
                       balance={balances[(item as CardMeta).address]}
-                      isDefault={item.id === defaultId}
                       onPress={() =>
                         item.id === selected?.id
                           ? router.push({ pathname: "/card/[id]", params: { id: item.id } })
@@ -137,76 +158,73 @@ export default function Home() {
               )}
             />
           ) : (
-            <View style={{ height: Math.round(itemW * 0.625) + 16, marginHorizontal: side, borderRadius: radius.lg, backgroundColor: colors.card }} />
+            <View style={{ height: Math.round(itemW / CARD_RATIO) + 20, width: itemW, marginLeft: side, borderRadius: 18, backgroundColor: colors.card }} />
+          )}
+
+          {/* Page dots */}
+          <View style={{ flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 10 }}>
+            {data.map((d, i) => (
+              <View
+                key={d.id}
+                style={{ width: i === page ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === page ? colors.text : colors.line }}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* Pay state */}
+        <View style={{ marginTop: 22, minHeight: 92, justifyContent: "center" }}>
+          {onNewTile ? (
+            <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 15, textAlign: "center" }}>
+              Swipe back to a card to pay
+            </Text>
+          ) : (
+            <ReadyToPay
+              cardName={selected?.name}
+              isDefault={selected?.id === defaultId}
+              nfc={nfc}
+              onPress={() => router.push("/pay")}
+              onEnableNfc={openNfcSettings}
+            />
           )}
         </View>
 
-        <View style={{ paddingHorizontal: 20, gap: 12 }}>
-          <Button
-            title={selected ? `Pay with ${selected.name}` : "Pay"}
-            icon="radio-outline"
-            onPress={() => router.push("/pay")}
-            disabled={!selected}
-            style={{ minHeight: 64 }}
-          />
-          <View style={{ flexDirection: "row", gap: 12 }}>
-            <Button title="Receive" icon="arrow-down-circle-outline" variant="secondary" onPress={() => router.push("/request")} style={{ flex: 1 }} />
-            <Button title="Merchant" icon="storefront-outline" variant="secondary" onPress={() => router.push("/terminal")} style={{ flex: 1 }} />
-          </View>
+        {/* Actions */}
+        <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 20, marginTop: 18 }}>
+          <Button title="Receive" icon="arrow-down" variant="secondary" onPress={() => router.push("/request")} style={{ flex: 1 }} />
+          <Button title="Merchant" icon="storefront-outline" variant="secondary" onPress={() => router.push("/terminal")} style={{ flex: 1 }} />
         </View>
 
-        {people.length > 0 && (
-          <View style={{ gap: 14 }}>
-            <RowHeading style={{ paddingHorizontal: 20 }}>Pay again</RowHeading>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 14 }}>
-              {people.map(([key, name]) => (
-                <Pressable key={key} onPress={() => router.push("/pay")} accessibilityLabel={`Pay ${name}`} style={{ width: 84, gap: 8, alignItems: "center" }}>
-                  <View style={{ width: 84, height: 84, borderRadius: 20, overflow: "hidden" }}>
-                    <CardArt seed={name} />
-                    <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(11,14,19,.35)" }}>
-                      <Text style={{ color: "#fff", fontFamily: fonts.display, fontSize: 32, letterSpacing: 1 }}>
+        {/* Activity */}
+        <View style={{ paddingHorizontal: 20, marginTop: 32, gap: 8 }}>
+          <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 17 }}>Recent activity</Text>
+          {activity.length === 0 ? (
+            <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 15, lineHeight: 22, paddingVertical: 8 }}>
+              Payments you make and receive show up here.
+            </Text>
+          ) : (
+            <View>
+              {activity.slice(0, 8).map((a) => {
+                const received = a.kind === "received";
+                const card = cardById(a.cardId);
+                const name = a.label.replace(/^From /, "");
+                return (
+                  <View key={a.id} style={{ flexDirection: "row", alignItems: "center", gap: 16, minHeight: 72 }}>
+                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, alignItems: "center", justifyContent: "center" }}>
+                      <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 15 }}>
                         {name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase()}
                       </Text>
                     </View>
-                  </View>
-                  <Text style={{ color: colors.muted, fontFamily: fonts.semibold, fontSize: 12, textAlign: "center" }} numberOfLines={1}>
-                    {name}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        )}
-
-        <View style={{ gap: 10, paddingHorizontal: 20 }}>
-          <RowHeading>Recent</RowHeading>
-          {activity.length === 0 ? (
-            <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, padding: 20, gap: 6 }}>
-              <Text style={{ color: colors.text, fontFamily: fonts.bold, fontSize: 16 }}>No payments yet</Text>
-              <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 15, lineHeight: 21 }}>
-                Tap Pay to pay someone nearby, or Receive to ask for money.
-              </Text>
-            </View>
-          ) : (
-            <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, paddingHorizontal: 16 }}>
-              {activity.slice(0, 8).map((a, i) => {
-                const received = a.kind === "received";
-                const card = cardById(a.cardId);
-                return (
-                  <View key={a.id} style={{ flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
-                    <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.raised, alignItems: "center", justifyContent: "center" }}>
-                      <Ionicons name={received ? "arrow-down" : "arrow-up"} size={18} color={received ? colors.positive : colors.text} />
-                    </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: colors.text, fontFamily: fonts.bold, fontSize: 16 }} numberOfLines={1}>
-                        {a.label}
+                      <Text style={{ color: colors.text, fontFamily: fonts.medium, fontSize: 16 }} numberOfLines={1}>
+                        {name}
                       </Text>
-                      <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 13 }}>
+                      <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 14 }}>
                         {received ? "Received" : "Paid"}
                         {card ? ` · ${card.name}` : ""} · {timeAgo(a.ts)}
                       </Text>
                     </View>
-                    <Text style={{ color: received ? colors.positive : colors.text, fontFamily: fonts.heavy, fontSize: 16, fontVariant: ["tabular-nums"] }}>
+                    <Text style={{ color: received ? colors.positive : colors.text, fontFamily: fonts.semibold, fontSize: 16, fontVariant: ["tabular-nums"] }}>
                       {received ? "+" : "−"}
                       {formatMoney(a.amount, a.asset)}
                     </Text>
@@ -216,6 +234,9 @@ export default function Home() {
             </View>
           )}
         </View>
+        <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, textAlign: "center", marginTop: 28, paddingHorizontal: 20 }}>
+          Solana devnet{MOCK_CHAIN ? " · demo money, not real funds" : ""}
+        </Text>
       </ScrollView>
     </View>
   );

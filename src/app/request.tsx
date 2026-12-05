@@ -111,6 +111,7 @@ export default function Request() {
         amount={formatMoney(phase.amount, phase.asset)}
         subtitle={`${phase.payer ? `from ${shortAddress(phase.payer)} · ` : ""}into ${phase.card.name}`}
         artSeed={phase.card.address}
+        cardName={phase.card.name}
         actionLabel="Done"
         onAction={() => router.back()}
       />
@@ -134,7 +135,7 @@ export default function Request() {
       >
         <View style={{ alignItems: "center", gap: 6, marginTop: 8 }}>
           <Text style={{ color: colors.muted, fontSize: 17, fontFamily: fonts.semibold }}>Requesting · into {phase.card.name}</Text>
-          <Text style={{ color: colors.text, fontSize: 84, lineHeight: 88, fontFamily: fonts.display, letterSpacing: 1 }}>
+          <Text style={{ color: colors.text, fontSize: 60, lineHeight: 68, fontFamily: fonts.display, letterSpacing: -1.8 }}>
             {formatMoney(phase.amount, phase.asset)}
           </Text>
           {note.trim() ? <Text style={{ color: colors.muted, fontSize: 16, fontFamily: fonts.body }}>{note.trim()}</Text> : null}
