@@ -91,7 +91,7 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 96 }}
+        contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: insets.bottom + 16 + 56 + 24 }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={refreshBalances} tintColor={colors.accent} colors={[colors.accent]} progressBackgroundColor={colors.card} />}
       >
         {/* Top app bar */}
@@ -173,7 +173,7 @@ export default function Home() {
           <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 17 }}>Recent activity</Text>
           {activity.length === 0 ? (
             <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 15, lineHeight: 22, paddingVertical: 8 }}>
-              Payments you make and receive show up here.
+              Payments you make and receive show up here.{MOCK_CHAIN ? " This build runs on Solana devnet with demo money." : ""}
             </Text>
           ) : (
             <View>
@@ -207,9 +207,11 @@ export default function Home() {
             </View>
           )}
         </View>
-        <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, marginTop: 24, paddingLeft: 20, paddingRight: 170 }}>
-          Solana devnet{MOCK_CHAIN ? " · demo money, not real funds" : ""}
-        </Text>
+        {activity.length > 0 ? (
+          <Text style={{ color: colors.faint, fontFamily: fonts.body, fontSize: 13, marginTop: 24, paddingHorizontal: 20, textAlign: "center" }}>
+            Solana devnet{MOCK_CHAIN ? " · demo money, not real funds" : ""}
+          </Text>
+        ) : null}
       </ScrollView>
 
       {/* Extended FAB, like "Add to Wallet" */}

@@ -48,6 +48,7 @@ export default function Pay() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [camPermission, requestCamPermission] = useCameraPermissions();
   const qrLock = useRef(false);
+  const fromTap = useRef(false);
   const [showDetails, setShowDetails] = useState(false);
 
   const handleRaw = useCallback((raw: string) => {
@@ -57,16 +58,21 @@ export default function Pay() {
       setScanError(null);
       setShowDetails(false);
       setPhase({ name: "confirm", req, attempt: 0 });
+      return true;
     } catch (e: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setScanError(e?.message ?? "Couldn't read that request.");
+      return false;
     }
   }, []);
 
   // A URL handed over by another screen (Dev "simulate tap").
   useEffect(() => {
     const pending = takePendingPayUrl();
-    if (pending) handleRaw(pending);
+    if (pending) {
+      fromTap.current = true;
+      if (!handleRaw(pending)) fromTap.current = false;
+    }
   }, []);
 
   useEffect(() => {
@@ -146,11 +152,90 @@ export default function Pay() {
   }
 
   const confirm = phase.name === "confirm" ? phase : null;
-  const closeSheet = () => !confirm?.paying && setPhase({ name: "scan" });
+  // Opened by a tap on Home: the sheet floats over the wallet; closing it goes straight back.
+  const closeSheet = () => {
+    if (confirm?.paying) return;
+    if (fromTap.current) router.back();
+    else setPhase({ name: "scan" });
+  };
+
+  const sheet = (
+    <Modal visible={!!confirm} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={closeSheet}>
+      {/* Modal is a separate native window on Android: gestures need their own root. */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)" }} onPress={closeSheet} accessibilityLabel="Cancel payment" />
+        {confirm ? (
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              padding: 22,
+              paddingBottom: insets.bottom + 18,
+              gap: 18,
+            }}
+          >
+            <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line }} />
+            <View style={{ alignItems: "center", gap: 2 }}>
+              <Text style={[type.heading, { color: colors.text, textAlign: "center", fontSize: 22 }]} numberOfLines={2}>
+                {confirm.req.label ?? shortAddress(confirm.req.recipient)}
+              </Text>
+              <Text style={{ color: colors.text, fontSize: 60, lineHeight: 68, fontFamily: fonts.display, letterSpacing: -1.8 }} adjustsFontSizeToFit numberOfLines={1}>
+                {formatMoney(confirm.req.amount, confirm.req.asset)}
+              </Text>
+              {confirm.req.message ? (
+                <Text style={{ color: colors.muted, fontSize: 16, textAlign: "center", fontFamily: fonts.body }}>{confirm.req.message}</Text>
+              ) : null}
+            </View>
+
+            <CardPicker label="Card" disabled={confirm.paying} />
+
+            <Pressable
+              onPress={() => setShowDetails((v) => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showDetails }}
+              style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 }}
+            >
+              <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 14 }}>
+                {confirm.req.asset === "SOL" ? "SOL" : "Demo money"} · Solana devnet
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Text style={{ color: colors.muted, fontFamily: fonts.medium, fontSize: 14 }}>Details</Text>
+                <Ionicons name={showDetails ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
+              </View>
+            </Pressable>
+            {showDetails ? (
+              <View style={{ backgroundColor: colors.raised, borderRadius: radius.md, padding: 14, gap: 10, marginTop: -8 }}>
+                <Row label="To" value={shortAddress(confirm.req.recipient, 6)} mono />
+                <Row label="Asset" value={confirm.req.asset} />
+                {confirm.req.memo ? <Row label="Order" value={confirm.req.memo} /> : null}
+              </View>
+            ) : null}
+
+            {confirm.error ? <Status tone="error" text={confirm.error} /> : null}
+
+            <SwipeToPay
+              label={`Swipe to pay ${formatMoney(confirm.req.amount, confirm.req.asset)}`}
+              onComplete={pay}
+              loading={confirm.paying}
+              resetKey={confirm.attempt}
+            />
+            <Pressable onPress={closeSheet} hitSlop={8} style={{ alignSelf: "center", minHeight: 44, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Ionicons name="close" size={18} color={colors.muted} />
+              <Text style={{ color: colors.muted, fontSize: 16, fontFamily: fonts.bold }}>Cancel</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </GestureHandlerRootView>
+    </Modal>
+  );
+
+  if (fromTap.current && confirm) return <View style={{ flex: 1 }}>{sheet}</View>;
 
   return (
     <Screen
       scroll={false}
+      topInset
       footer={
         mode === "nfc" ? (
           <Button title="Scan a QR code instead" icon="qr-code-outline" variant="secondary" onPress={() => setMode("qr")} />
@@ -161,6 +246,12 @@ export default function Pay() {
         ) : null
       }
     >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginLeft: -8 }}>
+        <Pressable onPress={() => router.back()} accessibilityLabel="Close" hitSlop={8} style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 24 }}>
+          <Ionicons name="close" size={24} color={colors.text} />
+        </Pressable>
+        <Text style={{ color: colors.text, fontFamily: fonts.semibold, fontSize: 20 }}>Pay</Text>
+      </View>
       {mode === "nfc" ? (
         <>
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 28 }}>
@@ -210,74 +301,7 @@ export default function Pay() {
       {scanError && phase.name === "scan" ? <Status tone="error" text={scanError} /> : null}
       {nfc === "unsupported" && mode === "qr" ? <Status text="This phone has no NFC, so QR only." /> : null}
 
-      <Modal visible={!!confirm} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={closeSheet}>
-        {/* Modal is a separate native window on Android: gestures need their own root. */}
-        <GestureHandlerRootView style={{ flex: 1 }}>
-          <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)" }} onPress={closeSheet} accessibilityLabel="Cancel payment" />
-          {confirm ? (
-            <View
-              style={{
-                backgroundColor: colors.card,
-                borderTopLeftRadius: 28,
-                borderTopRightRadius: 28,
-                padding: 22,
-                paddingBottom: insets.bottom + 18,
-                gap: 18,
-              }}
-            >
-              <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line }} />
-              <View style={{ alignItems: "center", gap: 2 }}>
-                <Text style={[type.heading, { color: colors.text, textAlign: "center", fontSize: 22 }]} numberOfLines={2}>
-                  {confirm.req.label ?? shortAddress(confirm.req.recipient)}
-                </Text>
-                <Text style={{ color: colors.text, fontSize: 60, lineHeight: 68, fontFamily: fonts.display, letterSpacing: -1.8 }} adjustsFontSizeToFit numberOfLines={1}>
-                  {formatMoney(confirm.req.amount, confirm.req.asset)}
-                </Text>
-                {confirm.req.message ? (
-                  <Text style={{ color: colors.muted, fontSize: 16, textAlign: "center", fontFamily: fonts.body }}>{confirm.req.message}</Text>
-                ) : null}
-              </View>
-
-              <CardPicker label="Card" disabled={confirm.paying} />
-
-              <Pressable
-                onPress={() => setShowDetails((v) => !v)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showDetails }}
-                style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44 }}
-              >
-                <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 14 }}>
-                  {confirm.req.asset === "SOL" ? "SOL" : "Demo money"} · Solana devnet
-                </Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Text style={{ color: colors.muted, fontFamily: fonts.medium, fontSize: 14 }}>Details</Text>
-                  <Ionicons name={showDetails ? "chevron-up" : "chevron-down"} size={16} color={colors.muted} />
-                </View>
-              </Pressable>
-              {showDetails ? (
-                <View style={{ backgroundColor: colors.raised, borderRadius: radius.md, padding: 14, gap: 10, marginTop: -8 }}>
-                  <Row label="To" value={shortAddress(confirm.req.recipient, 6)} mono />
-                  <Row label="Asset" value={confirm.req.asset} />
-                  {confirm.req.memo ? <Row label="Order" value={confirm.req.memo} /> : null}
-                </View>
-              ) : null}
-
-              {confirm.error ? <Status tone="error" text={confirm.error} /> : null}
-
-              <SwipeToPay
-                label={`Swipe to pay ${formatMoney(confirm.req.amount, confirm.req.asset)}`}
-                onComplete={pay}
-                loading={confirm.paying}
-                resetKey={confirm.attempt}
-              />
-              <Pressable onPress={closeSheet} hitSlop={8} style={{ alignSelf: "center", minHeight: 44, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Ionicons name="close" size={18} color={colors.muted} />
-                <Text style={{ color: colors.muted, fontSize: 16, fontFamily: fonts.bold }}>Cancel</Text>
-              </Pressable>
-            </View>
-          ) : null}
-        </GestureHandlerRootView>
-      </Modal>
+      {sheet}
     </Screen>
   );
 }

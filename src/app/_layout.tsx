@@ -28,7 +28,7 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="pay" options={{ title: "Pay" }} />
+        <Stack.Screen name="pay" options={{ headerShown: false, presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
         <Stack.Screen name="request" options={{ title: "Receive" }} />
         <Stack.Screen name="terminal" options={{ headerShown: false }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
