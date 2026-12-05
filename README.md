@@ -1,99 +1,114 @@
-# Solana Swipe
-hi
+<p align="center">
+  <img src="docs/brand/readme-banner.svg" alt="Solana Swipe. Contactless, on Solana." width="100%">
+</p>
 
-An Android app that lets people with Solana wallets pay each other by tapping phones over NFC.
-It has three modes: **Pay**, **Receive** and **Merchant**. Everything settles on the Solana chain.
+<p align="center">
+  <img alt="Android" src="https://img.shields.io/badge/platform-Android-14F195?style=flat-square&labelColor=1C1B21">
+  <img alt="Solana devnet" src="https://img.shields.io/badge/Solana-devnet-9945FF?style=flat-square&labelColor=1C1B21">
+  <img alt="Expo SDK 54" src="https://img.shields.io/badge/Expo-SDK%2054-ECE9F1?style=flat-square&labelColor=1C1B21">
+  <img alt="Solana Pay" src="https://img.shields.io/badge/standard-Solana%20Pay-3ED6C0?style=flat-square&labelColor=1C1B21">
+</p>
 
-## What it does
+<h3 align="center">Pay someone by holding your phone near theirs,<br>the way you’d tap a bank card. It settles on Solana.</h3>
 
-### Pay and Receive (person to person)
+<p align="center">
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#why-its-different">Why it’s different</a> ·
+  <a href="#run-it">Run it</a> ·
+  <a href="#merchant-api">Merchant API</a> ·
+  <a href="web/">Landing page</a>
+</p>
 
-Two people agree on an amount, in USDC or SOL. The receiver enters it, and their phone becomes an NFC "tag"
-carrying a payment request. The payer taps their phone against the receiver's, checks the
-amount and who it's going to, then swipes to pay. The transfer happens on Solana, and both
-phones show it as paid once it confirms.
+> [!NOTE]
+> Hackathon build. Android only, running on **Solana devnet with test funds**. No real money moves yet.
 
-### Merchant
-
-The merchant builds a bill of items. That bill becomes a single payment request, which the
-phone broadcasts over NFC like a card terminal. A customer opens **Pay** on their own phone
-and taps to settle the bill.
-
-**Round-up investing (merchant transactions):** turn it on per card (card details → *Round up
-shop payments*) and pick a stock: S&P 500 (SPY), Apple, NVIDIA or Tesla. When that card pays a
-merchant bill, the shop gets the bill as usual and the gap to the next whole unit (£4.30 → 70p)
-buys that stock on Solana. The pay sheet shows the round-up before you swipe; the Paid screen
-shows the shares bought, and card details show what the card holds and what it's worth.
-
-### Accounts and cards
-
-There's no sign-up. Your account is made of **cards**, and each card is its own Solana wallet
-(one address, one key, kept in the phone's secure storage). The app creates your first card,
-"Everyday", on first launch, and you can add more (Savings, Market stall…), each with its own
-artwork generated from its address.
-
-Swipe through your cards on Home: **the card in focus is the one that pays.** One card is your
-**default**. It's pre-selected whenever you pay, and if you pick a different card for one
-payment, the default takes over again afterwards. Receive pays into the selected card;
-Merchant sales go to the default card.
+---
 
 ## How it works
 
-- **Payment request**: a standard [Solana Pay](https://docs.solanapay.com/spec) transfer-request URL
-  ```
-  solana:<recipient>?amount=<x>&spl-token=<USDC mint>&reference=<pubkey>&label=<name>&message=<desc>&memo=<orderId>
-  ```
-  Payments are in **USDC** (6 decimals; devnet mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`)
-  or **SOL** (a request without `spl-token` is a native SOL payment). Person-to-person requests
-  can use either; merchant bills from the API are in USDC.
-- **NFC**: the receiving phone uses Host Card Emulation (`react-native-hce`) to act as an NFC Forum
-  Type 4 tag holding the URL as an NDEF URI record. The paying phone reads it with
-  `react-native-nfc-manager`. If NFC doesn't work, a QR code of the same URL does the job.
-- **Confirmation**: every request includes a unique `reference` key. The receiver looks for a
-  transaction containing that key (`findByReference`). Merchant terminals confirm through the
-  backend API instead.
-- **Chain**: [`@solana/kit`](https://github.com/anza-xyz/kit), with the polyfills it needs on React Native
-  (`src/polyfills.ts`).
+| 1. Hold | 2. Check | 3. Pay |
+| --- | --- | --- |
+| Hold your phone near the other phone or the till. There’s no button to press first, even with the app closed. | A sheet shows who you’re paying, how much, and which card pays. | Drag the green knob to confirm. **Paid** lands on both phones. |
 
-## Status (hackathon build, devnet only)
+**Express mode** (Settings → Payments, on by default) skips the sheet: a tap pays straight away, and a failure falls back to the sheet with the error. Turn it off to confirm every payment.
+
+The receiving phone uses its own NFC chip to act as a contactless tag holding a standard [Solana Pay](https://docs.solanapay.com/spec) request, so **any phone running the app can be the card or the terminal**. No reader, no extra hardware. If NFC isn’t available, the same request shows as a QR code.
+
+## Three modes
+
+| | Who | What happens |
+| --- | --- | --- |
+| **Pay** | The person paying | Hold near the other phone or the till, check, pay. |
+| **Receive** | A person getting paid | Type an amount in dollars (it converts to SOL at the live price) or pick USDC, add a note. Your phone becomes the tag. |
+| **Merchant** | A shop or stall | The phone sits on the counter as a terminal. Bills arrive from the till, the customer taps, the terminal shows **Paid**, then *Next customer*. Opened from Settings. |
+
+## Cards
+
+<img src="docs/brand/cards/purple-green.svg" width="150" align="right" alt="An example card face">
+
+- **Each card is its own wallet**: one address, one key, kept in Android secure storage. Add as many as you like (Savings, Bills, Market stall…).
+- **Every card face is drawn from its address**, so no two look alike.
+- **The card in the middle pays.** One card is your default; pick another for one payment and the default comes back afterwards.
+- **One recovery phrase backs them all.** First launch walks you through a 12-word phrase (BIP39, standard Solana path `m/44'/501'/n'/0'`, so addresses match Phantom, Solflare and Backpack). You can also import a phrase, a Phantom or Solflare private key, or a Solana CLI keypair.
+
+Balances show in US dollars, with the SOL amount beside them.
+
+## Why it’s different
+
+<table>
+<tr>
+<td width="34%" valign="top">
+
+### ~$0.0005
+
+Solana network fee per payment, with no processor fee on top. Card-style crypto checkouts charge 0.75–2%, some plus a fixed fee.
+
+</td>
+<td width="33%" valign="top">
+
+### Your money
+
+Funds land in the merchant’s own wallet, final in seconds, 24/7. Nothing is converted to fiat on the way, and no acquirer can reverse a settled payment.
+
+</td>
+<td width="33%" valign="top">
+
+### No setup
+
+No merchant approval, no terminal, no card-scheme certification. The payer’s wallet is created in the app. Any till, vending machine or display can drive the open merchant API.
+
+</td>
+</tr>
+</table>
+
+Each request carries its own amount and a unique reference, made fresh per order, which static NFC stickers and printed QR codes can’t do. Fees quoted are providers’ published standard rates; a first USDC payment to a brand-new wallet also pays a one-time account deposit of about 0.002 SOL.
+
+## Under the hood
+
+```text
+solana:<recipient>?amount=<x>&spl-token=<mint>&reference=<pubkey>&label=<name>&message=<desc>&memo=<orderId>
+```
+
+- **Payment request**: a standard Solana Pay transfer-request URL. A request without `spl-token` is a native **SOL** payment (the default). Pay also accepts **any SPL token**: decimals and token program (classic or Token-2022) come from the mint. USDC on devnet is Circle’s mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`; merchant bills from the API are in USDC.
+- **NFC**: the receiving phone uses Host Card Emulation (`react-native-hce`) as an NFC Forum Type 4 tag holding the URL as an NDEF URI record. The paying phone reads it with `react-native-nfc-manager`. An `NDEF_DISCOVERED` intent filter for `solana:` tags opens Pay even when the app is closed.
+- **Confirmation**: the receiver finds the payment on chain by its `reference` key (`findByReference`). Merchant terminals confirm through the backend API.
+- **Prices**: SOL/USD from CoinGecko, with Jupiter as a fallback; USDC counts as $1.
+- **Chain**: [`@solana/kit`](https://github.com/anza-xyz/kit) with the polyfills it needs on React Native (`src/polyfills.ts`). Keys never leave the phone.
+
+## Status
 
 | Area | State |
 | --- | --- |
-| Wallet creation + secure storage | Done |
-| Solana Pay URL build / parse | Done, tested (`npm test`) |
-| Home card wall, multiple cards, default card, card details | Done |
-| Home, Settings | Done (dark "Title Wall" design, chosen with Impeccable) |
-| Pay (NFC + QR, swipe to pay), Receive (NFC + QR) | Done, USDC and SOL |
-| Merchant terminal (polls the merchant API, NFC + QR, manual fallback) | Done; mock API until the real one lands |
-| On-chain balances / transfer / confirmation | Real, on devnet (`src/lib/solana/chain.ts`). `EXPO_PUBLIC_MOCK_CHAIN=1` swaps in an offline mock |
-| Funding test cards | Card details → Get devnet SOL (faucet.solana.com) / Get devnet USDC (faucet.circle.com) |
-| Round-up into tokenised stocks | Done, on devnet: real swap; stand-in stock tokens priced from mainnet xStocks (see below) |
+| Onboarding, recovery phrase, wallet import | Done, key derivation tested (`npm test`) |
+| Solana Pay URL build and parse | Done, tested |
+| Cards, default card, card details, card artwork | Done |
+| Pay (NFC + QR, Express mode, pay with the app closed) | Done, SOL, USDC and other SPL tokens |
+| Receive (NFC + QR, dollars to SOL, USDC) | Done |
+| Merchant terminal (merchant API, NFC + QR, manual fallback) | Done, against the mock API until the real one lands |
+| On-chain balances, transfers, confirmation | Real, on devnet (`src/lib/solana/chain.ts`); `EXPO_PUBLIC_MOCK_CHAIN=1` swaps in an offline mock |
+| Round-up investing into tokenised stocks | Planned |
 
-Out of scope for now: seed phrases and backup, multiple accounts, iOS, mainnet.
-
-## Merchant API
-
-In Merchant mode the phone acts as a card terminal driven by the till / EPOS server:
-
-```
-GET  {API}/api/terminal/{terminalId}/next  -> {id, url, amount, label, message, memo, reference} | 204
-POST {API}/api/confirm  {reference}        -> {status: "pending" | "paid" | "expired", signature?, payer?}
-```
-
-The phone polls `next` every second. When a bill arrives it broadcasts the order's Solana Pay
-`url` over NFC (with a QR fallback) and polls `confirm` every second until it's paid or expired.
-Then it shows **Paid ✓** and goes back to waiting. After 3 failed polls it offers manual amount
-entry, which is paid to the phone's own wallet and confirmed on-chain.
-
-Until the real API is ready, `npm run mock-api` runs a stand-in on the laptop (port 3000) with
-the same contract. It also serves a small till page at `http://localhost:3000/` for building a
-bill of items, and auto-pays orders 8 s after the first confirm poll.
-
-How the phone reaches the API (Settings → API URL, or `EXPO_PUBLIC_API_URL`):
-
-- **USB**: `adb reverse tcp:3000 tcp:3000`, then use `http://localhost:3000` (the default).
-- **Same Wi-Fi**: `http://<laptop LAN IP>:3000`. Cleartext HTTP is allowed for this.
-- **Deployed**: the server's URL.
+Not yet: iOS, mainnet.
 
 ## Round-ups (stock desk)
 
@@ -144,15 +159,14 @@ tap **Test connection**. Over USB instead: `adb reverse tcp:4000 tcp:4000` and u
 
 ## Run it
 
-Android only. You need a development build (Expo Go won't work) and a phone with NFC. Use two
-phones to try Pay and Receive.
+Android only. You need a development build (Expo Go won’t work) and a phone with NFC. Use two phones to try Pay and Receive.
 
 ```bash
 npm install
-npx expo run:android            # build + install the dev app
+npx expo run:android            # build and install the dev app
 npm run mock-api                # mock merchant API on :3000 (until the real one lands)
 adb reverse tcp:3000 tcp:3000   # let the phone reach it over USB
-npm test                        # payment URL tests
+npm test                        # payment URL and key derivation tests
 ```
 
 Configuration (copy `.env.example` to `.env.local`):
@@ -163,22 +177,45 @@ Configuration (copy `.env.example` to `.env.local`):
 | `EXPO_PUBLIC_TERMINAL_ID` | `T1` |
 | `EXPO_PUBLIC_RPC_URL` | `https://api.devnet.solana.com` |
 
-Settings → **Dev self-test** checks that Kit's key generation, signing and address derivation
-give the same output on the phone as on Node. The same screen has **Simulate tap** buttons
-(USDC / SOL) that open Pay with a sample request, for testing with a single phone.
+Fund a test card from Card details: **Get devnet SOL** (faucet.solana.com) or **Get devnet USDC** (faucet.circle.com).
 
-## Code map
+Settings → **Dev self-test** checks that Kit’s key generation, signing and address derivation match Node’s output. The same screen has **Simulate tap** buttons that open Pay with a sample request, for testing with one phone.
+
+## Merchant API
+
+In Merchant mode the phone is a card terminal driven by the till or EPOS server:
+
+```text
+GET  {API}/api/terminal/{terminalId}/next  -> {id, url, amount, label, message, memo, reference} | 204
+POST {API}/api/confirm  {reference}        -> {status: "pending" | "paid" | "expired", signature?, payer?}
+```
+
+The phone polls `next` every second. When a bill arrives it broadcasts the order’s Solana Pay `url` over NFC (with a QR fallback) and polls `confirm` every second until it’s paid or expired, then shows **Paid** and goes back to waiting. After 3 failed polls it offers manual amount entry, paid to the phone’s own wallet and confirmed on chain.
+
+`npm run mock-api` runs a stand-in on the laptop (port 3000) with the same contract. It also serves a till page at `http://localhost:3000/` for building a bill of items, and auto-pays orders 8 s after the first confirm poll.
+
+How the phone reaches the API (Settings → API URL, or `EXPO_PUBLIC_API_URL`):
+
+- **USB**: `adb reverse tcp:3000 tcp:3000`, then `http://localhost:3000` (the default).
+- **Same Wi-Fi**: `http://<laptop LAN IP>:3000`. Cleartext HTTP is allowed for this.
+- **Deployed**: the server’s URL.
+
+## Project map
 
 | Path | What |
 | --- | --- |
-| `src/app/` | Screens (expo-router) |
-| `src/lib/solana/` | Wallet, Solana Pay URLs, chain calls: the only Solana API the UI uses |
-| `src/lib/hce.ts` | Broadcast a payment URL over NFC |
-| `src/lib/reader.ts` | Read a payment URL over NFC |
+| `src/app/` | Screens (expo-router): Home, onboarding, Pay, Receive, terminal, cards, settings |
+| `src/app/+native-intent.tsx` | Routes `solana:` URLs from NFC intents to Pay |
+| `src/lib/solana/` | Wallets, recovery phrases and keys, Solana Pay URLs, chain calls: the only Solana API the UI uses |
+| `src/lib/hce.ts` · `src/lib/reader.ts` | Broadcast and read a payment URL over NFC |
 | `src/lib/merchantApi.ts` | Merchant API client (`next`, `confirm`) |
-| `scripts/mock-api.mjs` | Mock merchant API + till page |
-| `scripts/stock-desk.mjs` | Stock desk for round-ups (quotes, co-signs swaps), mounted by the mock API |
-| `src/lib/solana/invest.ts` | Round-up swap: quote, build + sign, holdings |
-| `src/lib/roundup.ts` | Per-card round-up setting, stock list, invest after a payment |
-| `src/polyfills.ts` | WebCrypto polyfills for Kit (loaded first, from `index.ts`) |
-| `plugins/withReactNativeHce.js` | Android HCE service + AID config plugin |
+| `plugins/` | Android config plugins: HCE service and AID, NFC intent filter |
+| `scripts/mock-api.mjs` | Mock merchant API and till page |
+| `web/` | Landing page (static, no build step) |
+| `docs/brand/` | Logo, lockups, card faces and brand rules |
+
+## Team
+
+**Om** · developer  ·  **Ejaz** · developer  ·  **Hassan** · research  ·  **Soma** · product
+
+<sub>An independent hackathon project, not affiliated with the Solana Foundation.</sub>

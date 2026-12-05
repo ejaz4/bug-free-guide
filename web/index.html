@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solana Swipe · Contactless, on Solana</title>
+<meta name="description" content="Pay someone by holding your phone near theirs, like a contactless card. Payments settle on Solana. A hackathon build for Android.">
+<meta name="theme-color" content="#121116">
+<link rel="icon" href="brand/mark.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/momo-trust-sans-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Solana Swipe, back to top">
+    <img src="brand/mark.svg" width="36" height="36" alt="">
+    <span>Solana Swipe</span>
+  </a>
+  <nav aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#shops">For shops</a>
+    <a href="#compare">Compare</a>
+  </nav>
+  <a class="btn primary small" href="https://github.com/ejaz4/bug-free-guide">View on GitHub</a>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top" aria-labelledby="hero-title">
+  <svg class="waves" viewBox="-1500 -1500 3000 3000" aria-hidden="true">
+    <path class="w w1" d="M160.7 -191.5 A250 250 0 0 1 160.7 191.5"/>
+    <path class="w w2" d="M231.4 -275.8 A360 360 0 0 1 231.4 275.8"/>
+    <path class="w w3" d="M302.1 -360.0 A470 470 0 0 1 302.1 360.0"/>
+    <path class="w w4" d="M720 -858 A1120 1120 0 0 1 720 858"/>
+    <path class="w w5" d="M900 -1072 A1400 1400 0 0 1 900 1072"/>
+  </svg>
+
+  <div class="hero-card">
+    <div class="card face-1">
+      <span class="card-name">Everyday</span>
+      <svg class="card-tap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 8.6c1.1 2.1 1.1 4.7 0 6.8M11 6.2c1.9 3.6 1.9 8 0 11.6M14.8 3.8c2.7 5.1 2.7 11.3 0 16.4"/></svg>
+      <span class="card-bal">£42.00</span>
+      <span class="card-num">•• 7Gx2</span>
+    </div>
+    <p class="ready"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 8.6c1.1 2.1 1.1 4.7 0 6.8M11 6.2c1.9 3.6 1.9 8 0 11.6M14.8 3.8c2.7 5.1 2.7 11.3 0 16.4"/></svg>Hold near reader to pay</p>
+  </div>
+
+  <div class="hero-copy">
+    <h1 id="hero-title">Contactless,<br>on Solana.</h1>
+    <p class="lede">Hold your phone near another phone and pay, the way you’d tap a bank card. No address to copy, no terminal to buy.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/ejaz4/bug-free-guide">View on GitHub</a>
+      <a class="btn tonal" href="#how">See how it works</a>
+    </div>
+  </div>
+
+  <p class="hero-note">Hackathon build · Android · Solana devnet with test funds, no real money yet</p>
+</section>
+
+<section class="band ring-1" id="how" aria-labelledby="how-title">
+  <div class="band-inner split">
+    <div class="split-copy">
+      <h2 id="how-title">Hold, check, pay</h2>
+      <ol class="steps">
+        <li><h3>Hold</h3><p>Hold your phone near the other phone or the till. There’s no button to press first.</p></li>
+        <li><h3>Check</h3><p>A sheet comes up with who you’re paying, how much, and which card pays.</p></li>
+        <li><h3>Pay</h3><p>Drag the green knob to confirm. Paid lands on both phones.</p></li>
+      </ol>
+    </div>
+
+    <div class="sheet-stage" role="img" aria-label="Example payment: £4.50 to Sam for a coffee">
+      <div class="sheet">
+        <span class="grabber" aria-hidden="true"></span>
+        <p class="payee">Sam</p>
+        <p class="amount">£4.50</p>
+        <p class="memo">Coffee</p>
+        <p class="label">Card</p>
+        <div class="thumbs">
+          <div class="thumb on"><div class="thumb-face face-1"><span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span></div><p>Everyday</p><p class="sub">£42.00</p></div>
+          <div class="thumb"><div class="thumb-face face-3"></div><p>Savings</p><p class="sub">£120.00</p></div>
+        </div>
+        <div class="sheet-row"><span>Demo money · Solana devnet</span><span>Details</span></div>
+        <div class="track">
+          <span class="track-fill" aria-hidden="true"></span>
+          <span class="knob" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5"/></svg></span>
+          <span class="track-label">Pay £4.50</span>
+        </div>
+      </div>
+      <div class="paid" aria-hidden="true">
+        <span class="paid-disc"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>
+        <p class="paid-word">Paid</p>
+        <p class="paid-sub">£4.50 to Sam</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band ring-2" id="cards" aria-labelledby="cards-title">
+  <div class="band-inner">
+    <h2 id="cards-title">Every card is its own wallet</h2>
+    <div class="fan" aria-hidden="true">
+      <div class="card face-6 f1"><span class="card-name">Treats</span></div>
+      <div class="card face-4 f2"><span class="card-name">Travel</span></div>
+      <div class="card face-2 f3"><span class="card-name">Bills</span></div>
+      <div class="card face-1 f4"><span class="card-name">Everyday</span><svg class="card-tap" viewBox="0 0 24 24"><path d="M7.2 8.6c1.1 2.1 1.1 4.7 0 6.8M11 6.2c1.9 3.6 1.9 8 0 11.6M14.8 3.8c2.7 5.1 2.7 11.3 0 16.4"/></svg><span class="card-bal">£42.00</span><span class="card-num">•• 7Gx2</span></div>
+      <div class="card face-3 f5"><span class="card-name">Savings</span></div>
+      <div class="card face-5 f6"><span class="card-name">Market stall</span></div>
+    </div>
+    <div class="facts three">
+      <div><h3>No sign-up</h3><p>Your first card, Everyday, is made the first time you open the app.</p></div>
+      <div><h3>Its own artwork</h3><p>Each card face is drawn from that card’s address, so no two look alike.</p></div>
+      <div><h3>A default card</h3><p>It pays unless you pick another card for one payment. Then it’s back.</p></div>
+    </div>
+    <p class="quote">Each card’s key stays on this phone.</p>
+  </div>
+</section>
+
+<section class="band ring-3" id="shops" aria-labelledby="shops-title">
+  <div class="band-inner split reverse">
+    <div class="terminal" role="img" aria-label="Example merchant terminal showing £8.40">
+      <div class="terminal-top"><span class="x-btn" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></span><span>Merchant terminal</span></div>
+      <div class="pulse" aria-hidden="true">
+        <span class="ripple r1"></span><span class="ripple r2"></span><span class="ripple r3"></span>
+        <span class="pulse-disc"><svg viewBox="0 0 24 24"><path d="M7.2 8.6c1.1 2.1 1.1 4.7 0 6.8M11 6.2c1.9 3.6 1.9 8 0 11.6M14.8 3.8c2.7 5.1 2.7 11.3 0 16.4"/></svg></span>
+      </div>
+      <p class="terminal-amount">£8.40</p>
+      <p class="terminal-hint">Hold your phone near this one</p>
+    </div>
+    <div class="split-copy">
+      <h2 id="shops-title">For shops, the phone is the card terminal</h2>
+      <ol class="steps">
+        <li><h3>The till sends the bill</h3><p>A till or EPOS can send it through the open merchant API.</p></li>
+        <li><h3>The phone shows the amount</h3><p>Large enough to read across a counter.</p></li>
+        <li><h3>The customer taps with Pay</h3><p>The same way they’d pay a friend.</p></li>
+        <li><h3>Paid, then next customer</h3><p>No card network in the middle.</p></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="band ring-4" id="compare" aria-labelledby="compare-title">
+  <div class="band-inner">
+    <h2 id="compare-title">No processor fee</h2>
+    <div class="fee">
+      <div class="fee-big">
+        <p class="fee-num">~$0.0005</p>
+        <p>Solana network fee per payment, with nothing added on top.</p>
+      </div>
+      <table class="fee-table">
+        <caption class="sr">Standard fees of today’s crypto payment options</caption>
+        <thead><tr><th scope="col">Today’s options</th><th scope="col">Fee per payment</th></tr></thead>
+        <tbody>
+          <tr><td>Flexa</td><td>1%</td></tr>
+          <tr><td>Coinbase Commerce</td><td>1%, plus 0.5–1.5% to convert</td></tr>
+          <tr><td>BitPay</td><td>1–2% + $0.25</td></tr>
+          <tr><td>MoonPay Commerce (Helio)</td><td>0.75–2%</td></tr>
+          <tr><td>Stripe stablecoins</td><td>1.5%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cmp-grid">
+      <div>
+        <h3 class="cmp-title">The money stays with the merchant</h3>
+        <dl class="cmp">
+          <div><dt>Custody</dt><dd class="them">BitPay, Coinbase and Stripe settle into their own balance or a bank account</dd><dd class="us">Funds land in the merchant’s own wallet</dd></div>
+          <div><dt>Settlement</dt><dd class="them">Batch windows, payout minimums and scheduled payouts</dd><dd class="us">Final in seconds, 24/7</dd></div>
+          <div><dt>Conversion</dt><dd class="them">Swapped to fiat on the way, with FX and off-ramp costs taken out</dd><dd class="us">Nothing is swapped, so nothing is deducted</dd></div>
+          <div><dt>Reversals</dt><dd class="them">An acquirer can hold or reverse a settled payment</dd><dd class="us">No chargebacks: no acquirer can reverse a settled payment</dd></div>
+          <div><dt>Adding a shop</dt><dd class="them">Per-seat, per-terminal or platform fees</dd><dd class="us">Zero marginal cost, so small merchants aren’t punished</dd></div>
+        </dl>
+      </div>
+      <div>
+        <h3 class="cmp-title">Nothing to sign up for or install</h3>
+        <dl class="cmp">
+          <div><dt>Onboarding</dt><dd class="them">BitPay, Flexa, Coinbase and Stripe all require approval first</dd><dd class="us">No KYC or merchant onboarding: the app is the account</dd></div>
+          <div><dt>Payer’s wallet</dt><dd class="them">Every gateway assumes the buyer already has a funded wallet app</dd><dd class="us">A wallet is created on first launch</dd></div>
+          <div><dt>Hardware</dt><dd class="them">A reader, an LNURL-ready POS (Bolt Card) or a Verifone terminal (BitPay)</dd><dd class="us">No reader, no certification and no card-scheme approval</dd></div>
+          <div><dt>The request</dt><dd class="them">Static NFC tags and printed QR codes can only carry an address</dd><dd class="us">Amount and reference made fresh for every order</dd></div>
+          <div><dt>Integration</dt><dd class="them">A hosted checkout page</dd><dd class="us">An open merchant API that a till, vending machine or display can drive</dd></div>
+          <div><dt>On-chain products</dt><dd class="them">Fiat settlement leaves no remainder to round</dd><dd class="us">Round-up into tokenised stocks (planned)</dd></div>
+        </dl>
+      </div>
+    </div>
+    <p class="fine">Fees are each provider’s published standard rates; check their current pricing. A first USDC payment to a brand-new wallet also pays a one-time account deposit of about 0.002 SOL.</p>
+  </div>
+</section>
+
+<section class="band ring-5" id="hood" aria-labelledby="hood-title">
+  <div class="band-inner">
+    <h2 id="hood-title">Under the hood</h2>
+    <figure class="req">
+      <figcaption>A Solana Pay request, as the NFC tag carries it</figcaption>
+      <code>solana:&lt;recipient&gt;?amount=4.50&amp;spl-token=&lt;USDC&gt;<br><b>&amp;reference=&lt;unique key&gt;</b>&amp;label=Sam&amp;message=Coffee</code>
+    </figure>
+    <div class="facts two">
+      <div><h3>NFC card emulation</h3><p>The receiving phone acts as a contactless tag holding the request. A QR code is the backup.</p></div>
+      <div><h3>A unique reference</h3><p>Each request carries its own key, so the receiver can find that exact payment on Solana.</p></div>
+      <div><h3>Keys stay on the phone</h3><p>Each card’s key lives in Android secure storage and never leaves the device.</p></div>
+      <div><h3>An open standard</h3><p>Requests are Solana Pay links, so other Solana Pay wallets can read them from the QR code.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band ring-6" id="next" aria-labelledby="next-title">
+  <div class="band-inner">
+    <h2 id="next-title">What’s built and what’s next</h2>
+    <div class="lists">
+      <div>
+        <h3 class="list-head"><span class="dot-ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>Built</h3>
+        <ul class="list">
+          <li>Pay, Receive and Merchant, over NFC and QR</li>
+          <li>Multiple cards, a default card and card artwork</li>
+          <li>One-drag confirm and the Paid moment</li>
+          <li>Real transfers on Solana devnet</li>
+        </ul>
+      </div>
+      <div>
+        <h3 class="list-head">Next <span class="pill">Planned</span></h3>
+        <ul class="list">
+          <li>Mainnet and real money, with card backup and restore</li>
+          <li>Round-up investing: round a shop payment up and put the change into a tokenised stock</li>
+          <li>An iOS app</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band close-band" aria-labelledby="close-title">
+  <div class="band-inner close">
+    <img src="brand/mark.svg" width="96" height="96" alt="">
+    <h2 id="close-title">Contactless, on Solana.</h2>
+    <a class="btn primary" href="https://github.com/ejaz4/bug-free-guide">View on GitHub</a>
+    <ul class="team" aria-label="Team">
+      <li><b>Om</b> developer</li>
+      <li><b>Ejaz</b> developer</li>
+      <li><b>Hassan</b> research</li>
+      <li><b>Soma</b> product</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <p>Solana Swipe is a hackathon build: Android only, running on Solana devnet with test funds. No real money moves yet.</p>
+  <p>An independent project, not affiliated with the Solana Foundation. Example names and amounts are illustrations.</p>
+</footer>
+</body>
+</html>
