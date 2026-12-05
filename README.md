@@ -7,7 +7,7 @@ It has three modes: **Pay**, **Receive** and **Merchant**. Everything settles on
 
 ### Pay and Receive (person to person)
 
-Two people agree on an amount. The receiver enters it, and their phone becomes an NFC "tag"
+Two people agree on an amount, in USDC or SOL. The receiver enters it, and their phone becomes an NFC "tag"
 carrying a payment request. The payer taps their phone against the receiver's, checks the
 amount and who it's going to, then swipes to pay. The transfer happens on Solana, and both
 phones show it as paid once it confirms.
@@ -33,7 +33,9 @@ keeps the key in the phone's secure storage. Your wallet address is how other pe
   ```
   solana:<recipient>?amount=<x>&spl-token=<USDC mint>&reference=<pubkey>&label=<name>&message=<desc>&memo=<orderId>
   ```
-  The payment is in USDC (6 decimals). On devnet the mint is `4zMMC9srtvSgNQmYPr2qdMvYVGGvLksXS98SByr8Xn9S`.
+  Payments are in **USDC** (6 decimals; devnet mint `4zMMC9srtvSgNQmYPr2qdMvYVGGvLksXS98SByr8Xn9S`)
+  or **SOL** (a request without `spl-token` is a native SOL payment). Person-to-person requests
+  can use either; merchant bills from the API are in USDC.
 - **NFC**: the receiving phone uses Host Card Emulation (`react-native-hce`) to act as an NFC Forum
   Type 4 tag holding the URL as an NDEF URI record. The paying phone reads it with
   `react-native-nfc-manager`. If NFC doesn't work, a QR code of the same URL does the job.
@@ -50,7 +52,8 @@ keeps the key in the phone's secure storage. Your wallet address is how other pe
 | Wallet creation + secure storage | Done |
 | Solana Pay URL build / parse | Done, tested (`npm test`) |
 | Home, Settings | Done |
-| Pay, Receive, Merchant screens | In progress |
+| Pay (NFC + QR, swipe to pay), Receive (NFC + QR) | Done, USDC and SOL |
+| Merchant screen | In progress |
 | On-chain balances / transfer / confirmation | Mocked in `src/lib/solana/chain.ts` (the real recipe is in the JSDoc) |
 | Round-up into wrapped stocks | Planned |
 

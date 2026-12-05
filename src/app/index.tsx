@@ -6,7 +6,7 @@ import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, Button, Card, Label, colors, radius, type } from "@/components/ui";
-import { formatSol, formatUsdc, shortAddress, timeAgo } from "@/lib/format";
+import { formatMoney, formatSol, formatUsdc, shortAddress, timeAgo } from "@/lib/format";
 import { MOCK_CHAIN } from "@/lib/solana";
 import { refreshWallet, useActivity, useSettings, useWallet } from "@/lib/store";
 
@@ -168,7 +168,7 @@ export default function Home() {
                     }}
                   >
                     {a.kind === "received" ? "+" : "−"}
-                    {formatUsdc(Number(a.amount))}
+                    {formatMoney(a.amount, a.asset)}
                   </Text>
                 </View>
               ))}

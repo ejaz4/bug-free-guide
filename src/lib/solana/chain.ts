@@ -7,6 +7,7 @@
  * @solana-program/system. RPC: createSolanaRpc(ENV.rpcUrl).
  */
 import { getBase58Decoder } from "@solana/kit";
+import { assetOf } from "./assets";
 import type {
   Balances,
   Base58Address,
@@ -62,8 +63,14 @@ export async function getBalances(_address: Base58Address): Promise<Balances> {
 
 /**
  * Pay a parsed Solana Pay URL from this device's wallet. Resolves once confirmed.
+ * Asset = assetOf(parsed): "USDC" (spl-token = USDC mint) or "SOL" (no spl-token).
  *
- * Real implementation (USDC, 6 decimals):
+ * Real implementation, SOL:
+ *  - getTransferSolInstruction({ source: signer, destination: parsed.recipient,
+ *      amount: lamports(toBaseUnits(parsed.amount, 9)) }) from @solana-program/system,
+ *    append the reference as a READONLY account, plus the memo instruction; then steps 4-5 below.
+ *
+ * Real implementation, USDC (6 decimals):
  *  1. signer = await getOrCreateKeypair()
  *  2. source ATA = findAssociatedTokenPda({ owner: signer.address, mint, tokenProgram })
  *     dest ATA   = findAssociatedTokenPda({ owner: parsed.recipient, mint, tokenProgram })
@@ -81,8 +88,16 @@ export async function getBalances(_address: Base58Address): Promise<Balances> {
 export async function payUrl(parsed: ParsedPaymentUrl): Promise<{ signature: Signature }> {
   await sleep(1_200);
   const amount = Number(parsed.amount ?? 0);
-  if (amount > mock.usdc) throw new Error("Insufficient USDC (mock balance)");
-  mock.usdc = Math.round((mock.usdc - amount) * 1e6) / 1e6;
+  const asset = assetOf(parsed);
+  if (!asset) throw new Error("Unsupported token");
+  if (asset === "USDC") {
+    if (amount > mock.usdc) throw new Error("Insufficient USDC (mock balance)");
+    mock.usdc = Math.round((mock.usdc - amount) * 1e6) / 1e6;
+  } else if (amount + 0.000005 > mock.sol) {
+    throw new Error("Insufficient SOL (mock balance)");
+  } else {
+    mock.sol -= amount;
+  }
   mock.sol = Math.round((mock.sol - 0.000005) * 1e9) / 1e9;
   const signature = fakeSignature();
   if (parsed.reference) mock.paid.set(parsed.reference, { signature, payer: fakeAddress() });

@@ -5,28 +5,36 @@ import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { AmountInput } from "@/components/AmountInput";
+import { AmountInput, AssetToggle } from "@/components/AmountInput";
 import { NfcPulse } from "@/components/NfcPulse";
 import { PaidCelebration } from "@/components/PaidCelebration";
 import { Button, Field, Screen, Status, colors, radius } from "@/components/ui";
-import { USDC_MINT } from "@/config";
 import { formatMoney, normaliseAmount, shortAddress } from "@/lib/format";
 import { startBroadcast, stopBroadcast } from "@/lib/hce";
-import { buildPaymentUrl, findByReference, getAddress, newReference } from "@/lib/solana";
+import {
+  ASSET_DECIMALS,
+  buildPaymentUrl,
+  findByReference,
+  getAddress,
+  newReference,
+  splTokenFor,
+  type Asset,
+} from "@/lib/solana";
 import { addActivity, refreshWallet, useSettings } from "@/lib/store";
 import { usePoll } from "@/lib/usePoll";
 
-type Live = { url: string; amount: string; reference: string; tapped: boolean; nfcError?: string };
+type Live = { url: string; amount: string; asset: Asset; reference: string; tapped: boolean; nfcError?: string };
 type Phase =
   | { name: "form"; error?: string }
   | ({ name: "live" } & Live)
-  | { name: "paid"; amount: string; payer?: string };
+  | { name: "paid"; amount: string; asset: Asset; payer?: string };
 
 export default function Request() {
   const router = useRouter();
   const { displayName } = useSettings();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [asset, setAsset] = useState<Asset>("USDC");
   const [phase, setPhase] = useState<Phase>({ name: "form" });
   const [showQr, setShowQr] = useState(false);
   const liveRef = useRef<Live | null>(null);
@@ -34,19 +42,19 @@ export default function Request() {
   useEffect(() => () => void stopBroadcast(), []);
 
   const start = async () => {
-    const amt = normaliseAmount(amount);
-    if (!amt) return setPhase({ name: "form", error: "Enter an amount, up to 6 decimals." });
+    const amt = normaliseAmount(amount, ASSET_DECIMALS[asset]);
+    if (!amt) return setPhase({ name: "form", error: `Enter an amount, up to ${ASSET_DECIMALS[asset]} decimals.` });
 
     const reference = newReference();
     const url = buildPaymentUrl({
       recipient: await getAddress(),
       amount: amt,
-      splToken: USDC_MINT,
+      splToken: splTokenFor(asset),
       reference,
       label: displayName,
       message: note.trim() || undefined,
     });
-    const live: Live = { url, amount: amt, reference, tapped: false };
+    const live: Live = { url, amount: amt, asset, reference, tapped: false };
     liveRef.current = live;
     setShowQr(false);
     setPhase({ name: "live", ...live });
@@ -80,21 +88,24 @@ export default function Request() {
       addActivity({
         kind: "received",
         amount: live.amount,
+        asset: live.asset,
         label: r.payer ? `From ${shortAddress(r.payer)}` : "Payment received",
         signature: r.signature,
       });
-      setPhase({ name: "paid", amount: live.amount, payer: r.payer });
+      setPhase({ name: "paid", amount: live.amount, asset: live.asset, payer: r.payer });
       refreshWallet();
     },
     1000,
     phase.name === "live",
   );
 
+  const valid = normaliseAmount(amount, ASSET_DECIMALS[asset]);
+
   if (phase.name === "paid") {
     return (
       <PaidCelebration
         title="Received"
-        amount={formatMoney(phase.amount)}
+        amount={formatMoney(phase.amount, phase.asset)}
         subtitle={phase.payer ? `from ${shortAddress(phase.payer)}` : undefined}
         actionLabel="Done"
         onAction={() => router.back()}
@@ -120,7 +131,7 @@ export default function Request() {
         <View style={{ alignItems: "center", gap: 6, marginTop: 8 }}>
           <Text style={{ color: colors.muted, fontSize: 17 }}>Requesting</Text>
           <Text style={{ color: colors.text, fontSize: 56, fontWeight: "800", letterSpacing: -1.5 }}>
-            {formatMoney(phase.amount)}
+            {formatMoney(phase.amount, phase.asset)}
           </Text>
           {note.trim() ? <Text style={{ color: colors.muted, fontSize: 16 }}>{note.trim()}</Text> : null}
         </View>
@@ -154,8 +165,17 @@ export default function Request() {
   }
 
   return (
-    <Screen footer={<Button title={amount ? `Request ${formatMoney(normaliseAmount(amount) ?? 0)}` : "Request"} onPress={start} disabled={!normaliseAmount(amount)} />}>
-      <AmountInput value={amount} onChangeText={setAmount} autoFocus />
+    <Screen
+      footer={
+        <Button
+          title={valid ? `Request ${formatMoney(valid, asset)}` : "Request"}
+          onPress={start}
+          disabled={!valid}
+        />
+      }
+    >
+      <AssetToggle value={asset} onChange={setAsset} />
+      <AmountInput value={amount} onChangeText={setAmount} asset={asset} autoFocus />
       <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="Dinner, tickets…" maxLength={60} />
       {phase.error ? <Status tone="error" text={phase.error} /> : null}
     </Screen>

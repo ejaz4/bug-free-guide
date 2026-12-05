@@ -1,25 +1,27 @@
 import { useRef } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { DISPLAY_CURRENCY } from "@/config";
-import { colors, type } from "./ui";
+import type { Asset } from "@/lib/solana";
+import { colors, radius, type } from "./ui";
 
-/** Huge centred amount entry with a currency prefix. */
+/** Huge centred amount entry. USDC shows a currency prefix, SOL a suffix. */
 export function AmountInput({
   value,
   onChangeText,
+  asset = "USDC",
   autoFocus,
 }: {
   value: string;
   onChangeText: (v: string) => void;
+  asset?: Asset;
   autoFocus?: boolean;
 }) {
   const ref = useRef<TextInput>(null);
+  const dim = { color: value ? colors.text : colors.faint };
   return (
-    <Pressable onPress={() => ref.current?.focus()} style={{ paddingVertical: 24, alignItems: "center" }}>
+    <Pressable onPress={() => ref.current?.focus()} style={{ paddingVertical: 20, alignItems: "center" }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "center" }}>
-        <Text style={[type.hero, { color: value ? colors.text : colors.faint, fontSize: 48 }]}>
-          {DISPLAY_CURRENCY}
-        </Text>
+        {asset === "USDC" && <Text style={[type.hero, dim, { fontSize: 48 }]}>{DISPLAY_CURRENCY}</Text>}
         <TextInput
           ref={ref}
           value={value}
@@ -29,11 +31,45 @@ export function AmountInput({
           placeholderTextColor={colors.faint}
           selectionColor={colors.accent}
           autoFocus={autoFocus}
-          maxLength={10}
+          maxLength={12}
           style={[type.hero, { color: colors.text, minWidth: 60, padding: 0, textAlign: "left" }]}
         />
+        {asset === "SOL" && <Text style={[type.hero, dim, { fontSize: 32, marginLeft: 8 }]}>SOL</Text>}
       </View>
-      <Text style={{ color: colors.muted, fontSize: 15, marginTop: 4 }}>paid in USDC</Text>
+      <Text style={{ color: colors.muted, fontSize: 15, marginTop: 4 }}>paid in {asset}</Text>
     </Pressable>
+  );
+}
+
+/** Two-way USDC / SOL switch. */
+export function AssetToggle({ value, onChange }: { value: Asset; onChange: (a: Asset) => void }) {
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignSelf: "center",
+        backgroundColor: colors.card,
+        borderRadius: radius.pill,
+        padding: 4,
+      }}
+    >
+      {(["USDC", "SOL"] as const).map((a) => {
+        const on = a === value;
+        return (
+          <Pressable
+            key={a}
+            onPress={() => onChange(a)}
+            style={{
+              paddingHorizontal: 28,
+              paddingVertical: 12,
+              borderRadius: radius.pill,
+              backgroundColor: on ? colors.accent : "transparent",
+            }}
+          >
+            <Text style={{ color: on ? colors.onAccent : colors.muted, fontSize: 16, fontWeight: "700" }}>{a}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

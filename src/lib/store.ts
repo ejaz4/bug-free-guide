@@ -2,7 +2,7 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { ENV } from "@/config";
-import { getAddress, getBalances, type Balances } from "@/lib/solana";
+import { getAddress, getBalances, type Asset, type Balances } from "@/lib/solana";
 
 function createStore<T>(initial: T) {
   let state = initial;
@@ -62,6 +62,7 @@ export type Activity = {
   id: string;
   kind: "sent" | "received";
   amount: string;
+  asset: Asset;
   label: string;
   signature?: string;
   ts: number;

@@ -1,4 +1,5 @@
 import { DISPLAY_CURRENCY } from "@/config";
+import type { Asset } from "@/lib/solana/assets";
 
 export function shortAddress(address: string | null | undefined, chars = 4) {
   if (!address) return "…";
@@ -13,16 +14,17 @@ export function formatSol(n: number) {
   return n.toLocaleString("en-GB", { maximumFractionDigits: 4 });
 }
 
-/** "4.5" -> "£4.50" */
-export function formatMoney(amount: string | number | undefined) {
+/** USDC "4.5" -> "£4.50"; SOL "0.25" -> "0.25 SOL" */
+export function formatMoney(amount: string | number | undefined, asset: Asset = "USDC") {
   const n = Number(amount ?? 0);
+  if (asset === "SOL") return `${n.toLocaleString("en-GB", { maximumFractionDigits: 9 })} SOL`;
   return `${DISPLAY_CURRENCY}${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`;
 }
 
 /** Normalise user input ("4,5", " 4.50 ") into a Solana Pay amount string, or null. */
-export function normaliseAmount(input: string): string | null {
+export function normaliseAmount(input: string, decimals = 6): string | null {
   const s = input.trim().replace(",", ".");
-  if (!/^\d+(\.\d{1,6})?$/.test(s)) return null;
+  if (!new RegExp(`^\\d+(\\.\\d{1,${decimals}})?$`).test(s)) return null;
   const n = Number(s);
   if (!(n > 0)) return null;
   // strip trailing zeros: "4.50" -> "4.5", "4.0" -> "4"
