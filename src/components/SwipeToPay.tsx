@@ -11,7 +11,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { colors } from "./ui";
+import { colors, fonts } from "./ui";
 
 const KNOB = 64;
 const PAD = 6;
@@ -80,11 +80,11 @@ export function SwipeToPay({ label, onComplete, loading, disabled, resetKey }: P
       />
       <Animated.Text
         style={[
-          { position: "absolute", alignSelf: "center", color: colors.text, fontSize: 17, fontWeight: "700", paddingLeft: KNOB / 2 },
+          { position: "absolute", alignSelf: "center", color: colors.text, fontSize: 17, fontFamily: fonts.heavy, paddingLeft: KNOB / 2 },
           labelStyle,
         ]}
       >
-        {label}  ›››
+        {label}
       </Animated.Text>
       <GestureDetector gesture={pan}>
         <Animated.View
@@ -109,7 +109,7 @@ export function SwipeToPay({ label, onComplete, loading, disabled, resetKey }: P
         </Animated.View>
       </GestureDetector>
       {loading ? (
-        <Text style={{ position: "absolute", alignSelf: "center", color: colors.text, fontWeight: "700", fontSize: 17 }}>
+        <Text style={{ position: "absolute", alignSelf: "center", color: colors.text, fontFamily: fonts.heavy, fontSize: 17 }}>
           Paying…
         </Text>
       ) : null}

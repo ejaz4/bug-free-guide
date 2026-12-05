@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { DISPLAY_CURRENCY } from "@/config";
 import type { Asset } from "@/lib/solana";
-import { colors, radius, type } from "./ui";
+import { colors, fonts, radius, type } from "./ui";
 
 /** Huge centred amount entry. USDC shows a currency prefix, SOL a suffix. */
 export function AmountInput({
@@ -21,7 +21,7 @@ export function AmountInput({
   return (
     <Pressable onPress={() => ref.current?.focus()} style={{ paddingVertical: 20, alignItems: "center" }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "center" }}>
-        {asset === "USDC" && <Text style={[type.hero, dim, { fontSize: 48 }]}>{DISPLAY_CURRENCY}</Text>}
+        {asset === "USDC" && <Text style={[type.hero, dim, { fontSize: 64 }]}>{DISPLAY_CURRENCY}</Text>}
         <TextInput
           ref={ref}
           value={value}
@@ -32,11 +32,11 @@ export function AmountInput({
           selectionColor={colors.accent}
           autoFocus={autoFocus}
           maxLength={12}
-          style={[type.hero, { color: colors.text, minWidth: 60, padding: 0, textAlign: "left" }]}
+          style={[type.hero, { color: colors.text, minWidth: 60, padding: 0, textAlign: "left", fontSize: 96, lineHeight: 104 }]}
         />
-        {asset === "SOL" && <Text style={[type.hero, dim, { fontSize: 32, marginLeft: 8 }]}>SOL</Text>}
+        {asset === "SOL" && <Text style={[type.hero, dim, { fontSize: 40, marginLeft: 8 }]}>SOL</Text>}
       </View>
-      <Text style={{ color: colors.muted, fontSize: 15, marginTop: 4 }}>paid in {asset}</Text>
+      <Text style={{ color: colors.muted, fontSize: 15, marginTop: 4, fontFamily: fonts.semibold }}>paid in {asset}</Text>
     </Pressable>
   );
 }
@@ -66,7 +66,7 @@ export function AssetToggle({ value, onChange }: { value: Asset; onChange: (a: A
               backgroundColor: on ? colors.accent : "transparent",
             }}
           >
-            <Text style={{ color: on ? colors.onAccent : colors.muted, fontSize: 16, fontWeight: "700" }}>{a}</Text>
+            <Text style={{ color: on ? colors.onAccent : colors.muted, fontSize: 16, fontFamily: fonts.heavy }}>{a}</Text>
           </Pressable>
         );
       })}

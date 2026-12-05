@@ -2,9 +2,22 @@ import { createKeyPairSignerFromPrivateKeyBytes, type KeyPairSigner } from "@sol
 import * as SecureStore from "expo-secure-store";
 import type { Base58Address } from "./types";
 
-const SEED_KEY = "solana_swipe_seed_v1";
+/**
+ * Wallet keys. Each wallet (shown in the UI as a "card") is a random 32-byte
+ * Ed25519 seed in expo-secure-store (Android Keystore-backed), turned into a
+ * Kit signer with createKeyPairSignerFromPrivateKeyBytes.
+ *
+ * Reference implementation (works today; verified by the Dev self-test).
+ * TODO(teammate): review. Devnet/demo only: no backup, no seed phrase, no import.
+ */
 
-let signerPromise: Promise<KeyPairSigner> | null = null;
+/** The first wallet ever created, before multi-card support. Its id is "main". */
+const LEGACY_SEED_KEY = "solana_swipe_seed_v1";
+export const MAIN_WALLET_ID = "main";
+
+const seedKey = (id: string) => (id === MAIN_WALLET_ID ? LEGACY_SEED_KEY : `solana_swipe_seed_${id}`);
+
+const signers = new Map<string, Promise<KeyPairSigner>>();
 
 function bytesToHex(bytes: Uint8Array) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -16,35 +29,48 @@ function hexToBytes(hex: string) {
   return out;
 }
 
-/**
- * Load this device's wallet, creating one on first launch.
- *
- * Reference implementation (works today; verified by the Dev self-test):
- * a random 32-byte Ed25519 seed lives in expo-secure-store (Android Keystore-backed)
- * and is turned into a Kit signer with createKeyPairSignerFromPrivateKeyBytes.
- * The CryptoKey is non-extractable, but the polyfill keeps key material in JS memory.
- *
- * TODO(teammate): review. Devnet/demo only, no backup or seed phrase (out of scope).
- */
-export function getOrCreateKeypair(): Promise<KeyPairSigner> {
-  if (!signerPromise) {
-    signerPromise = (async () => {
-      let hex = await SecureStore.getItemAsync(SEED_KEY);
+function newWalletId() {
+  return bytesToHex(crypto.getRandomValues(new Uint8Array(6)));
+}
+
+/** Signer for wallet `id`. For "main", creates the seed on first use. */
+export function getSigner(id: string = MAIN_WALLET_ID): Promise<KeyPairSigner> {
+  let p = signers.get(id);
+  if (!p) {
+    p = (async () => {
+      let hex = await SecureStore.getItemAsync(seedKey(id));
       if (!hex) {
-        const seed = crypto.getRandomValues(new Uint8Array(32));
-        hex = bytesToHex(seed);
-        await SecureStore.setItemAsync(SEED_KEY, hex);
+        if (id !== MAIN_WALLET_ID) throw new Error(`No key for wallet ${id}`);
+        hex = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+        await SecureStore.setItemAsync(seedKey(id), hex);
       }
       return createKeyPairSignerFromPrivateKeyBytes(hexToBytes(hex));
     })();
-    signerPromise.catch(() => {
-      signerPromise = null;
-    });
+    p.catch(() => signers.delete(id));
+    signers.set(id, p);
   }
-  return signerPromise;
+  return p;
 }
 
-/** This device's wallet address (base58). */
+/** Create a brand-new wallet and return its id and address. */
+export async function createWallet(): Promise<{ id: string; address: Base58Address }> {
+  const id = newWalletId();
+  await SecureStore.setItemAsync(seedKey(id), bytesToHex(crypto.getRandomValues(new Uint8Array(32))));
+  const signer = await getSigner(id);
+  return { id, address: signer.address };
+}
+
+/** Address of wallet `id` (base58). */
+export async function getWalletAddress(id: string = MAIN_WALLET_ID): Promise<Base58Address> {
+  return (await getSigner(id)).address;
+}
+
+/** The original single-wallet API: the "main" wallet. */
+export function getOrCreateKeypair(): Promise<KeyPairSigner> {
+  return getSigner(MAIN_WALLET_ID);
+}
+
+/** The original single-wallet API: the "main" wallet's address. */
 export async function getAddress(): Promise<Base58Address> {
-  return (await getOrCreateKeypair()).address;
+  return getWalletAddress(MAIN_WALLET_ID);
 }

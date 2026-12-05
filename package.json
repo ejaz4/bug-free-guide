@@ -11,6 +11,8 @@
     "mock-api": "node scripts/mock-api.mjs"
   },
   "dependencies": {
+    "@expo-google-fonts/bebas-neue": "^0.4.1",
+    "@expo-google-fonts/manrope": "^0.4.3",
     "@noble/hashes": "^2.4.0",
     "@solana/kit": "^8.6.0",
     "@solana/webcrypto-ed25519-polyfill": "^8.6.0",
@@ -19,6 +21,7 @@
     "expo-camera": "~17.0.10",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "~18.0.14",
+    "expo-font": "~14.0.12",
     "expo-haptics": "~15.0.8",
     "expo-linking": "~8.0.12",
     "expo-router": "~6.0.24",

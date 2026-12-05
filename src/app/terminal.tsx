@@ -11,13 +11,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AmountInput } from "@/components/AmountInput";
 import { NfcPulse } from "@/components/NfcPulse";
 import { PaidCelebration } from "@/components/PaidCelebration";
-import { Button, Field, Label, Status, colors, radius, type } from "@/components/ui";
+import { Button, Field, Label, Status, colors, fonts, radius, type } from "@/components/ui";
 import { USDC_MINT } from "@/config";
 import { formatMoney, normaliseAmount, shortAddress } from "@/lib/format";
 import { startBroadcast, stopBroadcast } from "@/lib/hce";
 import { ApiUnreachableError, confirmPayment, getNextOrder } from "@/lib/merchantApi";
-import { buildPaymentUrl, findByReference, getAddress, newReference } from "@/lib/solana";
-import { addActivity, refreshWallet, useSettings } from "@/lib/store";
+import { buildPaymentUrl, findByReference, newReference } from "@/lib/solana";
+import { addActivity, defaultCard, refreshBalances, useSettings } from "@/lib/store";
 import { usePoll } from "@/lib/usePoll";
 
 type Order = {
@@ -77,9 +77,9 @@ export default function Terminal() {
     done.current.add(order.id);
     await stopBroadcast();
     if (result === "paid") {
-      addActivity({ kind: "received", amount: order.amount, asset: "USDC", label: order.label ?? "Terminal sale", signature });
+      addActivity({ kind: "received", amount: order.amount, asset: "USDC", label: order.label ?? "Terminal sale", cardId: defaultCard()?.id, signature });
       setPhase({ name: "paid", order, payer });
-      refreshWallet();
+      refreshBalances();
     } else {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       setPhase({ name: "expired", order });
@@ -127,7 +127,7 @@ export default function Terminal() {
     const reference = newReference();
     const memo = `${terminalId}-${Date.now().toString(36)}`;
     const url = buildPaymentUrl({
-      recipient: await getAddress(),
+      recipient: defaultCard()!.address,
       amount,
       splToken: USDC_MINT,
       reference,
@@ -153,6 +153,7 @@ export default function Terminal() {
         title="Paid ✓"
         amount={formatMoney(phase.order.amount)}
         subtitle={[phase.order.label, phase.payer && `from ${shortAddress(phase.payer)}`].filter(Boolean).join(" · ")}
+        artSeed={defaultCard()?.address ?? phase.order.id}
         actionLabel="Next customer"
         onAction={() => setPhase({ name: "waiting" })}
       />
@@ -172,7 +173,7 @@ export default function Terminal() {
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16, paddingHorizontal: 20, gap: 16 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
         {exit}
-        <Text style={{ color: colors.muted, fontSize: 14, fontWeight: "600" }}>
+        <Text style={{ color: colors.muted, fontSize: 13, fontFamily: fonts.heavy, letterSpacing: 1 }}>
           MERCHANT · {terminalId}
           {phase.name === "manual" || current.current?.source === "manual" ? " · MANUAL" : ""}
         </Text>
@@ -188,19 +189,19 @@ export default function Terminal() {
     return shell(
       <>
         <View style={{ alignItems: "center", gap: 4, marginTop: 8 }}>
-          <Text style={{ color: expired ? colors.danger : colors.accent, fontSize: 22, fontWeight: "700" }}>
+          <Text style={{ color: expired ? colors.danger : colors.accent, fontSize: 34, fontFamily: fonts.display, letterSpacing: 2 }}>
             {expired ? "Expired" : "Tap to pay"}
           </Text>
           <Text
-            style={{ color: colors.text, fontSize: 88, fontWeight: "800", letterSpacing: -3, fontVariant: ["tabular-nums"] }}
+            style={{ color: colors.text, fontSize: 120, lineHeight: 122, fontFamily: fonts.display, letterSpacing: 1 }}
             adjustsFontSizeToFit
             numberOfLines={1}
           >
             {formatMoney(order.amount)}
           </Text>
-          {order.label ? <Text style={{ color: colors.text, fontSize: 22, fontWeight: "600" }}>{order.label}</Text> : null}
+          {order.label ? <Text style={{ color: colors.text, fontSize: 22, fontFamily: fonts.bold }}>{order.label}</Text> : null}
           {order.message ? (
-            <Text style={{ color: colors.muted, fontSize: 18, textAlign: "center" }}>{order.message}</Text>
+            <Text style={{ color: colors.muted, fontSize: 18, textAlign: "center", fontFamily: fonts.body }}>{order.message}</Text>
           ) : null}
         </View>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
@@ -238,8 +239,8 @@ export default function Terminal() {
     return shell(
       <>
         <Text style={[type.title, { color: colors.text }]}>Manual charge</Text>
-        <Text style={{ color: colors.muted, fontSize: 15 }}>
-          Paid straight to this wallet and confirmed on-chain.
+        <Text style={{ color: colors.muted, fontSize: 15, fontFamily: fonts.body }}>
+          Paid into your default card and confirmed on-chain.
         </Text>
         <AmountInput value={manualAmount} onChangeText={setManualAmount} autoFocus />
         <Field label="Description (optional)" value={manualNote} onChangeText={setManualNote} placeholder="2× coffee" />
@@ -258,10 +259,10 @@ export default function Terminal() {
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 28 }}>
         <NfcPulse size={90} active={!unreachable} />
         <View style={{ alignItems: "center", gap: 8 }}>
-          <Text style={[type.title, { color: colors.text, fontSize: 34 }]}>
+          <Text style={[type.title, { color: colors.text, textAlign: "center" }]}>
             {unreachable ? "Merchant API offline" : "Waiting for an order"}
           </Text>
-          <Text style={{ color: colors.muted, fontSize: 16, textAlign: "center" }}>
+          <Text style={{ color: colors.muted, fontSize: 16, textAlign: "center", fontFamily: fonts.body }}>
             {unreachable ? apiError!.message : "New bills from the till will appear here automatically."}
           </Text>
         </View>

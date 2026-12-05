@@ -1,24 +1,23 @@
-import * as Clipboard from "expo-clipboard";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Linking, Text } from "react-native";
-import { Button, Card, Field, Label, Screen, Status, colors, type } from "@/components/ui";
-import { ENV, explorerAddressUrl } from "@/config";
+import { Pressable, Text, View } from "react-native";
+import { CardArt } from "@/components/CardArt";
+import { Button, Field, Label, RowHeading, Screen, Status, colors, fonts, radius } from "@/components/ui";
+import { ENV } from "@/config";
+import { formatUsdc } from "@/lib/format";
 import { MOCK_CHAIN, requestAirdrop } from "@/lib/solana";
-import { refreshWallet, resetSettings, updateSettings, useSettings, useWallet } from "@/lib/store";
+import { defaultCard, refreshBalances, resetSettings, updateSettings, useCards, useSettings } from "@/lib/store";
 
 export default function Settings() {
   const router = useRouter();
   const settings = useSettings();
-  const { address } = useWallet();
+  const { cards, defaultId, balances } = useCards();
   const [draft, setDraft] = useState(settings);
   const [airdrop, setAirdrop] = useState<{ busy: boolean; msg?: string; error?: boolean }>({ busy: false });
 
-  const dirty =
-    draft.displayName !== settings.displayName ||
-    draft.apiUrl !== settings.apiUrl ||
-    draft.terminalId !== settings.terminalId;
+  const dirty = draft.displayName !== settings.displayName || draft.apiUrl !== settings.apiUrl || draft.terminalId !== settings.terminalId;
 
   const save = () => {
     updateSettings({
@@ -31,37 +30,78 @@ export default function Settings() {
   };
 
   const doAirdrop = async () => {
-    if (!address) return;
+    const card = defaultCard();
+    if (!card) return;
     setAirdrop({ busy: true });
     try {
-      await requestAirdrop(address, 1);
-      await refreshWallet();
-      setAirdrop({ busy: false, msg: "1 SOL airdropped." });
+      await requestAirdrop(card.address, 1);
+      await refreshBalances();
+      setAirdrop({ busy: false, msg: `1 devnet SOL added to ${card.name}.` });
     } catch (e: any) {
-      setAirdrop({
-        busy: false,
-        error: true,
-        msg: `${e?.message ?? "Airdrop failed"}. Try faucet.solana.com.`,
-      });
+      setAirdrop({ busy: false, error: true, msg: `${e?.message ?? "Airdrop failed"}. Try faucet.solana.com.` });
     }
   };
 
   return (
-    <Screen footer={<Button title="Save" onPress={save} disabled={!dirty} />}>
+    <Screen footer={dirty ? <Button title="Save changes" icon="checkmark" onPress={save} /> : undefined}>
+      <RowHeading>Cards</RowHeading>
+      <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, overflow: "hidden" }}>
+        {cards.map((c, i) => (
+          <Pressable
+            key={c.id}
+            onPress={() => router.push({ pathname: "/card/[id]", params: { id: c.id } })}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 14,
+              padding: 14,
+              borderTopWidth: i ? 1 : 0,
+              borderTopColor: colors.line,
+              backgroundColor: pressed ? colors.raised : "transparent",
+            })}
+          >
+            <View style={{ width: 64, height: 40, borderRadius: 8, overflow: "hidden" }}>
+              <CardArt seed={c.address} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text, fontFamily: fonts.bold, fontSize: 16 }}>{c.name}</Text>
+              <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 13 }}>
+                {balances[c.address] ? `£${formatUsdc(balances[c.address].usdc)}` : "…"}
+                {c.id === defaultId ? " · Default card" : ""}
+              </Text>
+            </View>
+            {c.id === defaultId ? <Ionicons name="star" size={18} color={colors.accent} /> : null}
+            <Ionicons name="chevron-forward" size={20} color={colors.faint} />
+          </Pressable>
+        ))}
+        <Pressable
+          onPress={() => router.push("/card/new")}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: pressed ? colors.raised : "transparent" })}
+        >
+          <View style={{ width: 64, height: 40, borderRadius: 8, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.line, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="add" size={22} color={colors.accent} />
+          </View>
+          <Text style={{ color: colors.accent, fontFamily: fonts.bold, fontSize: 16 }}>New card</Text>
+        </Pressable>
+      </View>
+
+      <RowHeading style={{ marginTop: 8 }}>You</RowHeading>
       <Field
         label="Display name"
         value={draft.displayName}
         onChangeText={(displayName) => setDraft((d) => ({ ...d, displayName }))}
-        hint="Shown to payers as the label on your requests."
+        hint="Payers see this name on your requests."
       />
+
+      <RowHeading style={{ marginTop: 8 }}>Merchant terminal</RowHeading>
       <Field
-        label="API URL"
+        label="Merchant API URL"
         value={draft.apiUrl}
         onChangeText={(apiUrl) => setDraft((d) => ({ ...d, apiUrl }))}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
-        hint="Use http://localhost:3000 with `adb reverse tcp:3000 tcp:3000`."
+        hint="USB: http://localhost:3000 with adb reverse. Wi-Fi: the laptop's address."
       />
       <Field
         label="Terminal ID"
@@ -71,41 +111,29 @@ export default function Settings() {
         autoCorrect={false}
       />
 
-      <Card>
-        <Label>Wallet address</Label>
-        <Text selectable style={[type.mono, { color: colors.text, fontSize: 14, lineHeight: 20 }]}>
-          {address ?? "…"}
-        </Text>
-        <Button
-          title="Copy address"
-          variant="secondary"
-          onPress={() => address && Clipboard.setStringAsync(address)}
-        />
-        <Button
-          title="View on explorer"
-          variant="ghost"
-          onPress={() => address && Linking.openURL(explorerAddressUrl(address))}
-        />
-      </Card>
-
-      <Card>
-        <Label>Devnet funds</Label>
-        <Button title="Airdrop 1 devnet SOL" onPress={doAirdrop} loading={airdrop.busy} variant="secondary" />
+      <RowHeading style={{ marginTop: 8 }}>Devnet</RowHeading>
+      <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, padding: 18, gap: 12 }}>
+        <Label>Test funds</Label>
+        <Button title="Add 1 devnet SOL" icon="water-outline" onPress={doAirdrop} loading={airdrop.busy} variant="secondary" />
         {airdrop.msg && <Status text={airdrop.msg} tone={airdrop.error ? "error" : "neutral"} />}
-        <Text style={{ color: colors.faint, fontSize: 13 }}>
-          Devnet USDC: faucet.circle.com → Solana Devnet.{MOCK_CHAIN ? " (Chain is mocked right now.)" : ""}
+        <Text style={{ color: colors.faint, fontSize: 13, fontFamily: fonts.body, lineHeight: 19 }}>
+          Goes to your default card. Devnet USDC: faucet.circle.com, Solana Devnet.{MOCK_CHAIN ? " Balances are demo money for now." : ""}
         </Text>
-      </Card>
+      </View>
 
-      <Button title="Dev self-test" variant="ghost" onPress={() => router.push("/dev")} />
-      <Button
-        title="Reset settings"
-        variant="ghost"
-        onPress={() => {
-          resetSettings();
-          router.back();
-        }}
-      />
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <Button title="Self-test" icon="pulse-outline" variant="ghost" onPress={() => router.push("/dev")} style={{ flex: 1 }} />
+        <Button
+          title="Reset"
+          icon="refresh-outline"
+          variant="ghost"
+          onPress={() => {
+            resetSettings();
+            router.back();
+          }}
+          style={{ flex: 1 }}
+        />
+      </View>
     </Screen>
   );
 }

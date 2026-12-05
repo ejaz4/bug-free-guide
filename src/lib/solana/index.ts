@@ -4,12 +4,12 @@
  * Status:
  *  - url.ts        REAL  (buildPaymentUrl / parsePaymentUrl, tested)
  *  - reference.ts  REAL  (newReference)
- *  - wallet.ts     REAL reference impl (getOrCreateKeypair / getAddress) — review
+ *  - wallet.ts     REAL reference impl (multi-wallet: createWallet / getSigner) — review
  *  - chain.ts      MOCK  (getBalances / payUrl / findByReference / requestAirdrop) — TODO
  */
 export * from "./types";
 export { buildPaymentUrl, parsePaymentUrl, toBaseUnits, isBase58Pubkey, PaymentUrlError } from "./url";
 export { newReference } from "./reference";
 export { assetOf, splTokenFor, ASSET_DECIMALS, type Asset } from "./assets";
-export { getOrCreateKeypair, getAddress } from "./wallet";
+export { getOrCreateKeypair, getAddress, getSigner, createWallet, getWalletAddress, MAIN_WALLET_ID } from "./wallet";
 export { getBalances, payUrl, findByReference, requestAirdrop, MOCK_CHAIN } from "./chain";

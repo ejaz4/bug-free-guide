@@ -23,13 +23,24 @@ export const MOCK_CHAIN = true;
 // Mock state (in memory, per device)
 // ---------------------------------------------------------------------------
 const mock = {
-  sol: 2.5,
-  usdc: 125,
+  /** per-address mock balances, seeded on first sight */
+  balances: new Map<string, Balances>(),
   /** references this device has paid, so findByReference sees them instantly */
   paid: new Map<string, { signature: Signature; payer: Base58Address }>(),
   /** first time each reference was polled, for the auto-pay simulation */
   firstSeen: new Map<string, number>(),
 };
+
+function mockBalances(address: string): Balances {
+  let b = mock.balances.get(address);
+  if (!b) {
+    let h = 0;
+    for (const ch of address) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    b = mock.balances.size === 0 ? { sol: 2.5, usdc: 125 } : { sol: 0.5 + (h % 40) / 10, usdc: 20 + (h % 90000) / 100 };
+    mock.balances.set(address, b);
+  }
+  return b;
+}
 
 /** In mock mode, an unpaid reference flips to "paid" this long after it's first polled. */
 export const MOCK_AUTO_PAY_MS = 8_000;
@@ -56,10 +67,13 @@ function fakeAddress(): Base58Address {
  *  - usdc: rpc.getTokenAccountsByOwner(address, { mint: USDC_MINT }, { encoding: "jsonParsed" })
  *          and sum `account.data.parsed.info.tokenAmount.uiAmount` (0 if none).
  */
-export async function getBalances(_address: Base58Address): Promise<Balances> {
+export async function getBalances(address: Base58Address): Promise<Balances> {
   await sleep(300);
-  return { sol: mock.sol, usdc: mock.usdc };
+  return { ...mockBalances(address) };
 }
+
+/** Which wallet pays. `from` is its address; `walletId` lets the real impl load its signer. */
+export type PayOptions = { walletId?: string; from?: Base58Address };
 
 /**
  * Pay a parsed Solana Pay URL from this device's wallet. Resolves once confirmed.
@@ -71,7 +85,7 @@ export async function getBalances(_address: Base58Address): Promise<Balances> {
  *    append the reference as a READONLY account, plus the memo instruction; then steps 4-5 below.
  *
  * Real implementation, USDC (6 decimals):
- *  1. signer = await getOrCreateKeypair()
+ *  1. signer = await getSigner(opts.walletId)   // the selected card's wallet
  *  2. source ATA = findAssociatedTokenPda({ owner: signer.address, mint, tokenProgram })
  *     dest ATA   = findAssociatedTokenPda({ owner: parsed.recipient, mint, tokenProgram })
  *  3. instructions:
@@ -85,20 +99,25 @@ export async function getBalances(_address: Base58Address): Promise<Balances> {
  *  5. return { signature: getSignatureFromTransaction(tx) }
  * Throw a readable Error on insufficient funds / missing ATA / RPC failure.
  */
-export async function payUrl(parsed: ParsedPaymentUrl): Promise<{ signature: Signature }> {
+export async function payUrl(parsed: ParsedPaymentUrl, opts: PayOptions = {}): Promise<{ signature: Signature }> {
   await sleep(1_200);
   const amount = Number(parsed.amount ?? 0);
   const asset = assetOf(parsed);
   if (!asset) throw new Error("Unsupported token");
+  const b = mockBalances(opts.from ?? "default");
   if (asset === "USDC") {
-    if (amount > mock.usdc) throw new Error("Insufficient USDC (mock balance)");
-    mock.usdc = Math.round((mock.usdc - amount) * 1e6) / 1e6;
-  } else if (amount + 0.000005 > mock.sol) {
-    throw new Error("Insufficient SOL (mock balance)");
+    if (amount > b.usdc) throw new Error("Not enough USDC on this card");
+    b.usdc = Math.round((b.usdc - amount) * 1e6) / 1e6;
+  } else if (amount + 0.000005 > b.sol) {
+    throw new Error("Not enough SOL on this card");
   } else {
-    mock.sol -= amount;
+    b.sol -= amount;
   }
-  mock.sol = Math.round((mock.sol - 0.000005) * 1e9) / 1e9;
+  b.sol = Math.round((b.sol - 0.000005) * 1e9) / 1e9;
+  // credit the recipient too, so a second local card sees it arrive
+  const r = mockBalances(parsed.recipient);
+  if (asset === "USDC") r.usdc = Math.round((r.usdc + amount) * 1e6) / 1e6;
+  else r.sol += amount;
   const signature = fakeSignature();
   if (parsed.reference) mock.paid.set(parsed.reference, { signature, payer: fakeAddress() });
   return { signature };
@@ -137,10 +156,10 @@ export async function findByReference(reference: Base58Address): Promise<Referen
  * Devnet USDC: https://faucet.circle.com (Solana Devnet).
  */
 export async function requestAirdrop(
-  _address: Base58Address,
+  address: Base58Address,
   sol = 1,
 ): Promise<{ signature: Signature }> {
   await sleep(800);
-  mock.sol += sol;
+  mockBalances(address).sol += sol;
   return { signature: fakeSignature() };
 }

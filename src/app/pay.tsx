@@ -1,5 +1,5 @@
 // Pay: read a Solana Pay URL (NFC, or QR fallback) -> confirm sheet ->
-// swipe to pay -> payUrl -> celebration with explorer link.
+// swipe to pay with the selected card -> payUrl -> celebration.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
@@ -8,48 +8,23 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Pressable, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CardPicker } from "@/components/CardPicker";
 import { NfcPulse } from "@/components/NfcPulse";
 import { PaidCelebration } from "@/components/PaidCelebration";
 import { SwipeToPay } from "@/components/SwipeToPay";
-import {
-  Button,
-  Label,
-  Screen,
-  Status,
-  colors,
-  radius,
-  type,
-} from "@/components/ui";
+import { Button, Label, Screen, Status, colors, fonts, radius, type } from "@/components/ui";
 import { explorerTxUrl } from "@/config";
 import { formatMoney, formatSol, formatUsdc, shortAddress } from "@/lib/format";
 import { takePendingPayUrl } from "@/lib/pendingPay";
-import {
-  cancelScan,
-  getNfcState,
-  openNfcSettings,
-  readSolanaUrl,
-  type NfcState,
-} from "@/lib/reader";
-import {
-  assetOf,
-  parsePaymentUrl,
-  payUrl,
-  type Asset,
-  type ParsedPaymentUrl,
-} from "@/lib/solana";
-import { addActivity, refreshWallet, useWallet } from "@/lib/store";
+import { cancelScan, getNfcState, openNfcSettings, readSolanaUrl, type NfcState } from "@/lib/reader";
+import { assetOf, parsePaymentUrl, payUrl, type Asset, type ParsedPaymentUrl } from "@/lib/solana";
+import { addActivity, refreshBalances, resetSelectionToDefault, selectedCard, useCards, type CardMeta } from "@/lib/store";
 
 type Req = ParsedPaymentUrl & { asset: Asset };
 type Phase =
   | { name: "scan" }
-  | {
-      name: "confirm";
-      req: Req;
-      paying?: boolean;
-      error?: string;
-      attempt: number;
-    }
-  | { name: "paid"; req: Req; signature: string };
+  | { name: "confirm"; req: Req; paying?: boolean; error?: string; attempt: number }
+  | { name: "paid"; req: Req; signature: string; card: CardMeta };
 
 /** Turns a raw string into a payable request, or explains why not. */
 function toRequest(raw: string): Req {
@@ -63,7 +38,9 @@ function toRequest(raw: string): Req {
 export default function Pay() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { balances } = useWallet();
+  const { balances: allBalances } = useCards();
+  const card = selectedCard();
+  const balances = card ? allBalances[card.address] : undefined;
   const [phase, setPhase] = useState<Phase>({ name: "scan" });
   const [mode, setMode] = useState<"nfc" | "qr">("nfc");
   const [nfc, setNfc] = useState<NfcState | null>(null);
@@ -90,7 +67,7 @@ export default function Pay() {
   }, []);
 
   useEffect(() => {
-    if (!balances) refreshWallet();
+    refreshBalances();
     getNfcState().then((s) => {
       setNfc(s);
       if (s !== "ready") setMode("qr");
@@ -121,129 +98,79 @@ export default function Pay() {
     };
   }, [phase.name, mode, nfc, handleRaw]);
 
-  // Re-arm the QR scanner whenever we're back on the scan step.
   useEffect(() => {
     if (phase.name === "scan") qrLock.current = false;
   }, [phase.name]);
 
   const pay = async () => {
-    if (phase.name !== "confirm") return;
+    if (phase.name !== "confirm" || !card) return;
     const { req } = phase;
     setPhase({ ...phase, paying: true, error: undefined });
     try {
-      const { signature } = await payUrl(req);
-      addActivity({
-        kind: "sent",
-        amount: req.amount!,
-        asset: req.asset,
-        label: req.label ?? shortAddress(req.recipient),
-        signature,
-      });
-      setPhase({ name: "paid", req, signature });
-      refreshWallet();
+      const { signature } = await payUrl(req, { walletId: card.id, from: card.address });
+      addActivity({ kind: "sent", amount: req.amount!, asset: req.asset, label: req.label ?? shortAddress(req.recipient), cardId: card.id, signature });
+      setPhase({ name: "paid", req, signature, card });
+      resetSelectionToDefault(); // the default card is back in charge for the next payment
+      refreshBalances();
     } catch (e: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setPhase({
-        ...phase,
-        paying: false,
-        error: e?.message ?? "Payment failed.",
-        attempt: phase.attempt + 1,
-      });
+      setPhase({ ...phase, paying: false, error: e?.message ?? "Payment failed.", attempt: phase.attempt + 1 });
     }
   };
 
   if (phase.name === "paid") {
-    const { req, signature } = phase;
+    const { req, signature, card: paidWith } = phase;
     return (
       <PaidCelebration
         title="Paid"
         amount={formatMoney(req.amount, req.asset)}
-        subtitle={`to ${req.label ?? shortAddress(req.recipient)}`}
+        subtitle={`to ${req.label ?? shortAddress(req.recipient)} · with ${paidWith.name}`}
+        artSeed={paidWith.address}
         actionLabel="Done"
         onAction={() => router.back()}
       >
-        <Pressable
-          onPress={() => Linking.openURL(explorerTxUrl(signature))}
-          hitSlop={12}
-          style={{ marginTop: 12 }}
-        >
-          <Text
-            style={{
-              color: colors.onAccent,
-              fontSize: 16,
-              fontWeight: "700",
-              textDecorationLine: "underline",
-            }}
-          >
-            View on Solana Explorer ↗
-          </Text>
+        <Pressable onPress={() => Linking.openURL(explorerTxUrl(signature))} hitSlop={12} style={{ marginTop: 14, flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <Text style={{ color: "#fff", fontSize: 16, fontFamily: fonts.bold, textDecorationLine: "underline" }}>View on Solana Explorer</Text>
+          <Ionicons name="open-outline" size={16} color="#fff" />
         </Pressable>
       </PaidCelebration>
     );
   }
 
   const confirm = phase.name === "confirm" ? phase : null;
+  const closeSheet = () => !confirm?.paying && setPhase({ name: "scan" });
 
   return (
     <Screen
       scroll={false}
       footer={
         mode === "nfc" ? (
-          <Button
-            title="Scan QR instead"
-            variant="secondary"
-            onPress={() => setMode("qr")}
-          />
+          <Button title="Scan a QR code instead" icon="qr-code-outline" variant="secondary" onPress={() => setMode("qr")} />
         ) : nfc === "ready" ? (
-          <Button
-            title="Use NFC"
-            variant="secondary"
-            onPress={() => setMode("nfc")}
-          />
+          <Button title="Use NFC" icon="radio-outline" variant="secondary" onPress={() => setMode("nfc")} />
         ) : nfc === "disabled" ? (
-          <Button
-            title="Turn on NFC"
-            variant="secondary"
-            onPress={openNfcSettings}
-          />
+          <Button title="Turn on NFC" icon="settings-outline" variant="secondary" onPress={openNfcSettings} />
         ) : null
       }
     >
       {mode === "nfc" ? (
-        <View
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 32,
-          }}
-        >
-          <NfcPulse size={110} active={!confirm} />
-          <View style={{ alignItems: "center", gap: 8 }}>
-            <Text style={[type.title, { color: colors.text }]}>
-              Ready to pay
-            </Text>
-            <Text
-              style={{ color: colors.muted, fontSize: 17, textAlign: "center" }}
-            >
-              Hold the back of your phone against theirs.
-            </Text>
+        <>
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 28 }}>
+            <NfcPulse size={110} active={!confirm} />
+            <View style={{ alignItems: "center", gap: 6 }}>
+              <Text style={[type.title, { color: colors.text }]}>Ready to pay</Text>
+              <Text style={{ color: colors.muted, fontSize: 17, textAlign: "center", fontFamily: fonts.body }}>
+                Hold the back of your phone against theirs.
+              </Text>
+            </View>
           </View>
-        </View>
+          <CardPicker label="Paying with" />
+        </>
       ) : (
         <View style={{ flex: 1, gap: 16 }}>
-          <Text style={[type.title, { color: colors.text }]}>
-            Scan a payment QR
-          </Text>
+          <Text style={[type.title, { color: colors.text }]}>Scan a payment QR</Text>
           {camPermission?.granted ? (
-            <View
-              style={{
-                flex: 1,
-                borderRadius: radius.lg,
-                overflow: "hidden",
-                backgroundColor: "#000",
-              }}
-            >
+            <View style={{ flex: 1, borderRadius: radius.lg, overflow: "hidden", backgroundColor: "#000" }}>
               {phase.name === "scan" && (
                 <CameraView
                   style={{ flex: 1 }}
@@ -259,142 +186,66 @@ export default function Pay() {
               )}
               <View
                 pointerEvents="none"
-                style={{
-                  position: "absolute",
-                  top: "20%",
-                  left: "15%",
-                  right: "15%",
-                  aspectRatio: 1,
-                  borderWidth: 3,
-                  borderColor: colors.accent,
-                  borderRadius: radius.lg,
-                }}
+                style={{ position: "absolute", top: "20%", left: "15%", right: "15%", aspectRatio: 1, borderWidth: 3, borderColor: colors.accent, borderRadius: radius.lg }}
               />
             </View>
           ) : (
             <View style={{ flex: 1, justifyContent: "center", gap: 16 }}>
-              <Text style={{ color: colors.muted, fontSize: 17 }}>
-                Camera access is needed to scan QR codes.
-              </Text>
-              <Button title="Allow camera" onPress={requestCamPermission} />
+              <Text style={{ color: colors.muted, fontSize: 17, fontFamily: fonts.body }}>Camera access is needed to scan QR codes.</Text>
+              <Button title="Allow camera" icon="camera-outline" onPress={requestCamPermission} />
             </View>
           )}
+          <CardPicker label="Paying with" />
         </View>
       )}
 
-      {scanError && phase.name === "scan" ? (
-        <Status tone="error" text={scanError} />
-      ) : null}
-      {nfc === "unsupported" && mode === "qr" ? (
-        <Status text="This phone has no NFC, so QR only." />
-      ) : null}
+      {scanError && phase.name === "scan" ? <Status tone="error" text={scanError} /> : null}
+      {nfc === "unsupported" && mode === "qr" ? <Status text="This phone has no NFC, so QR only." /> : null}
 
-      <Modal
-        visible={!!confirm}
-        transparent
-        animationType="slide"
-        statusBarTranslucent
-        navigationBarTranslucent
-        onRequestClose={() => !confirm?.paying && setPhase({ name: "scan" })}
-      >
+      <Modal visible={!!confirm} transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={closeSheet}>
         {/* Modal is a separate native window on Android: gestures need their own root. */}
         <GestureHandlerRootView style={{ flex: 1 }}>
-          <Pressable
-            style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)" }}
-            onPress={() => !confirm?.paying && setPhase({ name: "scan" })}
-          />
+          <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)" }} onPress={closeSheet} accessibilityLabel="Cancel payment" />
           {confirm ? (
             <View
               style={{
                 backgroundColor: colors.card,
                 borderTopLeftRadius: 28,
                 borderTopRightRadius: 28,
-                padding: 24,
-                paddingBottom: insets.bottom + 24,
-                gap: 20,
+                padding: 22,
+                paddingBottom: insets.bottom + 18,
+                gap: 18,
               }}
             >
-              <View
-                style={{
-                  alignSelf: "center",
-                  width: 40,
-                  height: 5,
-                  borderRadius: 3,
-                  backgroundColor: colors.border,
-                }}
-              />
-              <View style={{ alignItems: "center", gap: 6 }}>
-                <Text style={{ color: colors.muted, fontSize: 17 }}>Pay</Text>
-                <Text
-                  style={[
-                    type.title,
-                    { color: colors.text, textAlign: "center" },
-                  ]}
-                  numberOfLines={2}
-                >
+              <View style={{ alignSelf: "center", width: 40, height: 5, borderRadius: 3, backgroundColor: colors.line }} />
+              <View style={{ alignItems: "center", gap: 2 }}>
+                <Text style={{ color: colors.muted, fontSize: 16, fontFamily: fonts.semibold }}>Pay</Text>
+                <Text style={[type.heading, { color: colors.text, textAlign: "center", fontSize: 22 }]} numberOfLines={2}>
                   {confirm.req.label ?? shortAddress(confirm.req.recipient)}
                 </Text>
-                <Text
-                  style={{
-                    color: colors.text,
-                    fontSize: 64,
-                    fontWeight: "800",
-                    letterSpacing: -2,
-                    fontVariant: ["tabular-nums"],
-                  }}
-                  adjustsFontSizeToFit
-                  numberOfLines={1}
-                >
+                <Text style={{ color: colors.text, fontSize: 84, lineHeight: 88, fontFamily: fonts.display, letterSpacing: 1 }} adjustsFontSizeToFit numberOfLines={1}>
                   {formatMoney(confirm.req.amount, confirm.req.asset)}
                 </Text>
                 {confirm.req.message ? (
-                  <Text
-                    style={{
-                      color: colors.muted,
-                      fontSize: 17,
-                      textAlign: "center",
-                    }}
-                  >
-                    {confirm.req.message}
-                  </Text>
+                  <Text style={{ color: colors.muted, fontSize: 16, textAlign: "center", fontFamily: fonts.body }}>{confirm.req.message}</Text>
                 ) : null}
               </View>
 
-              <View
-                style={{
-                  backgroundColor: colors.raised,
-                  borderRadius: radius.md,
-                  padding: 16,
-                  gap: 12,
-                }}
-              >
-                <Row
-                  label="To"
-                  value={shortAddress(confirm.req.recipient, 6)}
-                  mono
-                />
-                <Row
-                  label="Asset"
-                  value={`${confirm.req.asset} · Solana devnet`}
-                />
-                {confirm.req.memo ? (
-                  <Row label="Order" value={confirm.req.memo} />
-                ) : null}
+              <CardPicker label="Pay with" disabled={confirm.paying} />
+
+              <View style={{ backgroundColor: colors.raised, borderRadius: radius.md, padding: 14, gap: 10 }}>
+                <Row label="To" value={shortAddress(confirm.req.recipient, 6)} mono />
+                <Row label="Asset" value={`${confirm.req.asset} · Solana devnet`} />
+                {confirm.req.memo ? <Row label="Order" value={confirm.req.memo} /> : null}
                 {balances ? (
                   <Row
-                    label="Your balance"
-                    value={
-                      confirm.req.asset === "SOL"
-                        ? `${formatSol(balances.sol)} SOL`
-                        : `${formatUsdc(balances.usdc)} USDC`
-                    }
+                    label={`${card?.name ?? "Card"} balance`}
+                    value={confirm.req.asset === "SOL" ? `${formatSol(balances.sol)} SOL` : `£${formatUsdc(balances.usdc)}`}
                   />
                 ) : null}
               </View>
 
-              {confirm.error ? (
-                <Status tone="error" text={confirm.error} />
-              ) : null}
+              {confirm.error ? <Status tone="error" text={confirm.error} /> : null}
 
               <SwipeToPay
                 label={`Swipe to pay ${formatMoney(confirm.req.amount, confirm.req.asset)}`}
@@ -402,27 +253,9 @@ export default function Pay() {
                 loading={confirm.paying}
                 resetKey={confirm.attempt}
               />
-              <Pressable
-                onPress={() => !confirm.paying && setPhase({ name: "scan" })}
-                hitSlop={8}
-                style={{
-                  alignSelf: "center",
-                  padding: 8,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
+              <Pressable onPress={closeSheet} hitSlop={8} style={{ alignSelf: "center", minHeight: 44, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <Ionicons name="close" size={18} color={colors.muted} />
-                <Text
-                  style={{
-                    color: colors.muted,
-                    fontSize: 16,
-                    fontWeight: "600",
-                  }}
-                >
-                  Cancel
-                </Text>
+                <Text style={{ color: colors.muted, fontSize: 16, fontFamily: fonts.bold }}>Cancel</Text>
               </Pressable>
             </View>
           ) : null}
@@ -432,32 +265,11 @@ export default function Pay() {
   );
 }
 
-function Row({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
+function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 12,
-      }}
-    >
+    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
       <Label>{label}</Label>
-      <Text
-        style={[
-          mono ? type.mono : null,
-          { color: colors.text, fontSize: 15, flexShrink: 1 },
-        ]}
-        numberOfLines={1}
-      >
+      <Text style={[mono ? type.mono : { fontFamily: fonts.semibold }, { color: colors.text, fontSize: 15, flexShrink: 1 }]} numberOfLines={1}>
         {value}
       </Text>
     </View>
