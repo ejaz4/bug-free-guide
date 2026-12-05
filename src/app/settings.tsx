@@ -23,7 +23,7 @@ export default function Settings() {
   const [showMerchant, setShowMerchant] = useState(false);
   const [test, setTest] = useState<{ busy: boolean; ok?: boolean; result?: string }>({ busy: false });
 
-  /** Check the typed server: merchant API (/healthz) and stock desk (/api/invest/stocks). */
+  /** Check the typed server: merchant API (terminal endpoint) and stock desk (/api/invest/stocks). */
   const runTest = async () => {
     const base = draft.apiUrl.trim().replace(/\/+$/, "");
     setTest({ busy: true });
@@ -39,7 +39,9 @@ export default function Settings() {
         clearTimeout(t);
       }
     };
-    const [merchant, desk] = await Promise.all([probe("/healthz"), probe("/api/invest/stocks")]);
+    // The endpoint the terminal really polls (200 = a bill waiting, 204 = none); not every deploy has /healthz.
+    const terminal = encodeURIComponent(draft.terminalId.trim() || "T1");
+    const [merchant, desk] = await Promise.all([probe(`/api/terminal/${terminal}/next`), probe("/api/invest/stocks")]);
     setTest({
       busy: false,
       ok: merchant && desk,
