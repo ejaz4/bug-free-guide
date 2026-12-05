@@ -23,6 +23,7 @@
     "@solana/kit": "^8.6.0",
     "@solana/webcrypto-ed25519-polyfill": "^8.6.0",
     "expo": "~54.0.36",
+    "expo-audio": "~1.1.1",
     "expo-build-properties": "~1.0.10",
     "expo-camera": "~17.0.10",
     "expo-clipboard": "~8.0.8",

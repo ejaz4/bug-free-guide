@@ -44,13 +44,14 @@ function useStore<T>(store: ReturnType<typeof createStore<T>>) {
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
-export type Settings = { displayName: string; apiUrl: string; terminalId: string };
+export type Settings = { displayName: string; apiUrl: string; terminalId: string; expressMode: boolean };
 
 const SETTINGS_KEY = "solana_swipe_settings_v1";
 const DEFAULT_SETTINGS: Settings = {
   displayName: "Solana Swipe",
   apiUrl: ENV.apiUrl,
   terminalId: ENV.terminalId,
+  expressMode: true,
 };
 
 const settingsStore = createStore<Settings>(DEFAULT_SETTINGS);

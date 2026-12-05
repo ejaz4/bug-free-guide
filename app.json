@@ -5,7 +5,10 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "scheme": "solanaswipe",
+    "scheme": [
+      "solanaswipe",
+      "solana"
+    ],
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "splash": {
@@ -20,7 +23,21 @@
         "backgroundColor": "#0B0B0F"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT",
+            "BROWSABLE"
+          ],
+          "data": [
+            {
+              "scheme": "solana"
+            }
+          ]
+        }
+      ]
     },
     "plugins": [
       "expo-router",
@@ -64,7 +81,14 @@
             "node_modules/@expo-google-fonts/momo-trust-sans/700Bold/MomoTrustSans_700Bold.ttf"
           ]
         }
-      ]
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false
+        }
+      ],
+      "./plugins/withNfcSolanaIntent"
     ],
     "backgroundColor": "#0B0B0F",
     "platforms": [

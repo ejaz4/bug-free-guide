@@ -3,7 +3,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
-import { Alert, Linking, Pressable, Text, View } from "react-native";
+import { Alert, Linking, Pressable, Switch, Text, View } from "react-native";
 import { CardFace } from "@/components/WallCard";
 import { Button, Field, Screen, Status, colors, fonts, radius } from "@/components/ui";
 import { ENV, SOL_FAUCET_URL } from "@/config";
@@ -96,6 +96,31 @@ export default function Settings() {
           onChangeText={(displayName) => setDraft((d) => ({ ...d, displayName }))}
           hint="People see this name when you ask them to pay you."
         />
+      </Section>
+
+      <Section title="Payments">
+        <Pressable
+          onPress={() => updateSettings({ expressMode: !settings.expressMode })}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: settings.expressMode }}
+          style={{ flexDirection: "row", alignItems: "center", gap: 16, minHeight: 64, paddingVertical: 8 }}
+        >
+          <View style={{ width: 56, alignItems: "center" }}>
+            <Ionicons name="flash-outline" size={22} color={colors.muted} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontFamily: fonts.medium, fontSize: 16 }}>Express mode</Text>
+            <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 13, lineHeight: 18 }}>
+              Pay the moment you hold near a reader, even with the app closed. No confirm, no swipe.
+            </Text>
+          </View>
+          <Switch
+            value={settings.expressMode}
+            onValueChange={(v) => updateSettings({ expressMode: v })}
+            trackColor={{ true: colors.accent, false: colors.line }}
+            thumbColor={settings.expressMode ? colors.onAccent : colors.muted}
+          />
+        </Pressable>
       </Section>
 
       <Section title="Security">

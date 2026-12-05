@@ -3,6 +3,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
+import { useAudioPlayer } from "expo-audio";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Pressable, Text, View } from "react-native";
@@ -19,12 +20,12 @@ import { formatHeadline, formatMoney, formatSol, formatUsdc, shortAddress, usdVa
 import { takePendingPayUrl } from "@/lib/pendingPay";
 import { cancelScan, getNfcState, openNfcSettings, readSolanaUrl, type NfcState } from "@/lib/reader";
 import { assetOf, parsePaymentUrl, payUrl, type Asset, type ParsedPaymentUrl } from "@/lib/solana";
-import { addActivity, getSolUsd, refreshBalances, resetSelectionToDefault, selectedCard, useCards, usePrices, type CardMeta } from "@/lib/store";
+import { addActivity, getSettings, getSolUsd, loadCards, refreshBalances, resetSelectionToDefault, selectedCard, useCards, usePrices, type CardMeta } from "@/lib/store";
 
 type Req = ParsedPaymentUrl & { asset: Asset };
 type Phase =
   | { name: "scan" }
-  | { name: "confirm"; req: Req; paying?: boolean; error?: string; attempt: number }
+  | { name: "confirm"; req: Req; paying?: boolean; error?: string; attempt: number; express?: boolean }
   | { name: "paid"; req: Req; signature: string; card: CardMeta };
 
 /** Turns a raw string into a payable request, or explains why not. */
@@ -49,6 +50,8 @@ export default function Pay() {
   const [camPermission, requestCamPermission] = useCameraPermissions();
   const qrLock = useRef(false);
   const fromTap = useRef(false);
+  const chime = useAudioPlayer(require("../../assets/sounds/paid.wav"));
+  const payNowRef = useRef<(req: Req) => void>(() => {});
   const [showDetails, setShowDetails] = useState(false);
 
   const handleRaw = useCallback((raw: string) => {
@@ -57,7 +60,9 @@ export default function Pay() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setScanError(null);
       setShowDetails(false);
-      setPhase({ name: "confirm", req, attempt: 0 });
+      // Express mode: pay the moment the request is read, no sheet, no swipe.
+      if (getSettings().expressMode) payNowRef.current(req);
+      else setPhase({ name: "confirm", req, attempt: 0 });
       return true;
     } catch (e: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -68,11 +73,14 @@ export default function Pay() {
 
   // A URL handed over by another screen (Dev "simulate tap").
   useEffect(() => {
-    const pending = takePendingPayUrl();
-    if (pending) {
-      fromTap.current = true;
-      if (!handleRaw(pending)) fromTap.current = false;
-    }
+    // Cold start (e.g. a tag read with the app closed): load the wallet before paying.
+    loadCards().then(() => {
+      const pending = takePendingPayUrl();
+      if (pending) {
+        fromTap.current = true;
+        if (!handleRaw(pending)) fromTap.current = false;
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -111,21 +119,27 @@ export default function Pay() {
     if (phase.name === "scan") qrLock.current = false;
   }, [phase.name]);
 
-  const pay = async () => {
-    if (phase.name !== "confirm" || !card) return;
-    const { req } = phase;
-    setPhase({ ...phase, paying: true, error: undefined });
+  const payNow = async (req: Req, attempt = 0, express = false) => {
+    const card = selectedCard(); // read now, not from render: cards may have just loaded
+    if (!card) return;
+    setPhase({ name: "confirm", req, attempt, paying: true, express });
     try {
       const { signature } = await payUrl(req, { walletId: card.id, from: card.address });
       addActivity({ kind: "sent", amount: req.amount!, asset: req.asset, mint: req.splToken, usd: usdValue(req.amount, req.asset, getSolUsd()) ?? undefined, label: req.label ?? shortAddress(req.recipient), cardId: card.id, signature });
       setPhase({ name: "paid", req, signature, card });
+      try {
+        chime.seekTo(0);
+        chime.play();
+      } catch {}
       resetSelectionToDefault(); // the default card is back in charge for the next payment
       refreshBalances();
     } catch (e: any) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setPhase({ ...phase, paying: false, error: e?.message ?? "Payment failed.", attempt: phase.attempt + 1 });
+      setPhase({ name: "confirm", req, paying: false, error: e?.message ?? "Payment failed.", attempt: attempt + 1 });
     }
   };
+  payNowRef.current = (req: Req) => payNow(req, 0, true);
+  const pay = () => phase.name === "confirm" && payNow(phase.req, phase.attempt);
 
   if (phase.name === "paid") {
     const { req, signature, card: paidWith } = phase;
