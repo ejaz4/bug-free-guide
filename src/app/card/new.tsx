@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { CardFace } from "@/components/WallCard";
 import { Button, Field, Screen, Status, colors, fonts, radius } from "@/components/ui";
-import { prepareWallet, type PreparedWallet } from "@/lib/solana";
-import { createCard, useCards } from "@/lib/store";
+import type { PreparedWallet } from "@/lib/solana";
+import { createCard, prepareNextCard, useCards } from "@/lib/store";
 
 const SUGGESTIONS = ["Savings", "Bills", "Market stall", "Travel", "Treats"];
 
@@ -20,7 +20,7 @@ export default function NewCard() {
 
   // Generate the wallet up front so the preview is the card's real artwork.
   useEffect(() => {
-    prepareWallet().then(setWallet).catch((e) => setError(e?.message ?? "Couldn't make a wallet."));
+    prepareNextCard().then(setWallet).catch((e) => setError(e?.message ?? "Couldn't make a wallet."));
   }, []);
 
   const create = async () => {
@@ -46,7 +46,7 @@ export default function NewCard() {
           <View style={{ width: Math.min(340, width - 40), aspectRatio: 1.586, borderRadius: 18, backgroundColor: colors.card }} />
         )}
         <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 14, marginTop: 14, textAlign: "center" }}>
-          Each card is its own wallet. Its colours come from its address.
+          Each card is its own wallet, backed up by your recovery phrase.
         </Text>
       </View>
 

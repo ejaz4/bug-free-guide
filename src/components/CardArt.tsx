@@ -10,7 +10,7 @@ const PALETTES: [string, string][] = [
   ["#0F8F6A", "#14F195"], // deep green → green
   ["#2A3BD6", "#00B8E6"], // blue → cyan
   ["#A01FD6", "#E04FBF"], // magenta
-  ["#2E2A3A", "#6B5A8E"], // graphite violet
+  ["#00A3C4", "#9945FF"], // teal → purple
 ];
 
 function hash(s: string) {

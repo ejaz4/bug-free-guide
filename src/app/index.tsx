@@ -2,7 +2,7 @@
 // showing; the centred card is the one that pays. The NFC reader is armed while
 // Home is on screen, so you just hold the phone near a reader.
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions, type FlatList } from "react-native";
 import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
@@ -88,6 +88,9 @@ export default function Home() {
 
   const initials = displayName.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "SS";
 
+  // First run: no wallet yet, so set one up.
+  if (loaded && cards.length === 0) return <Redirect href="/onboarding" />;
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView
@@ -165,7 +168,6 @@ export default function Home() {
             subtitle={`Ask someone to pay ${selected?.name ?? "your card"}`}
             onPress={() => router.push("/request")}
           />
-          <Tile icon="storefront-outline" title="Merchant terminal" subtitle="Take payments at your till" onPress={() => router.push("/terminal")} />
         </View>
 
         {/* Activity */}

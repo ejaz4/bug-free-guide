@@ -41,18 +41,23 @@ terminal, with no card network or terminal hardware.
 
 ## Capabilities and Constraints
 
-- **Cards = wallets.** Each card is one Solana wallet address. Users can hold multiple cards.
-  New cards are created in-app (a fresh wallet; key kept in Android secure storage). Importing
-  existing keys is not in scope.
+- **Accounts.** First launch runs onboarding: create a wallet (name → 12-word recovery phrase →
+  write it down → three-word check) or import one from another app (recovery phrase, or an exported
+  private key / Solana CLI keypair). Phrases use the standard Solana path m/44'/501'/n'/0', so
+  addresses match Phantom / Solflare / Backpack. Settings can show the phrase and remove all wallets.
+- **Cards = wallets.** Each card is one Solana wallet address. Cards created in-app derive from the
+  recovery phrase (account n), so the phrase backs up all of them; imported keys are standalone.
+  Keys and the phrase live in Android secure storage.
 - **Selected card pays.** The user swipes between cards; whichever card is selected pays.
 - **Default card.** One card is the default and is pre-selected whenever the user pays; swiping to
   another card uses it for that one payment only.
 - Payments in USDC (shown as £) or SOL. Merchant bills are USDC.
 - Solana Pay transfer-request URLs over NFC (Android HCE, NDEF URI record) or QR.
 - Confirm by swiping (swipe-to-pay) before a payment is sent.
-- Android only, Expo dev build. Devnet only. No seed phrases/backup, no iOS, no mainnet.
-- On-chain calls (balances, transfer, confirmation, airdrop) are currently mocked pending a
-  teammate's implementation; the UI must not imply real money.
+- Android only. Devnet only. No iOS, no mainnet.
+- On-chain calls are real on devnet (balances, SOL/USDC transfers, reference lookup); the public
+  RPC no longer airdrops, so test funds come from faucet.solana.com / faucet.circle.com.
+- Merchant terminal is a merchant tool: it lives in Settings, not on every consumer's Home.
 - Round-up investing into Solana wrapped stocks on merchant payments: planned, not built.
 
 ## Brand Commitments

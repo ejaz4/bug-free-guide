@@ -2,7 +2,24 @@
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 import { ENV } from "@/config";
-import { createWallet, getBalances, getWalletAddress, MAIN_WALLET_ID, type Asset, type Balances, type PreparedWallet } from "@/lib/solana";
+import { getBase58Decoder } from "@solana/kit";
+import {
+  addressFromSeed,
+  createWallet,
+  deleteWallet,
+  getBalances,
+  getRecoveryPhrase,
+  normalisePhrase,
+  parsePrivateKey,
+  prepareFromSeed,
+  prepareWallet,
+  saveRecoveryPhrase,
+  saveWalletSeed,
+  seedFromPhrase,
+  type Asset,
+  type Balances,
+  type PreparedWallet,
+} from "@/lib/solana";
 
 function createStore<T>(initial: T) {
   let state = initial;
@@ -82,25 +99,38 @@ export function addActivity(a: Omit<Activity, "id" | "ts">) {
 // ---------------------------------------------------------------------------
 // Cards (one card = one wallet)
 // ---------------------------------------------------------------------------
-export type CardMeta = { id: string; name: string; address: string; createdAt: number };
+export type CardMeta = {
+  id: string;
+  name: string;
+  address: string;
+  createdAt: number;
+  /** "phrase": derived from this phone's recovery phrase; "imported": a key brought from elsewhere. */
+  source?: "phrase" | "imported";
+  /** Account index on the recovery phrase (m/44'/501'/index'/0'). */
+  accountIndex?: number;
+};
 type CardsState = {
   cards: CardMeta[];
   defaultId: string | null;
   /** The card that pays right now. Resets to the default after each payment. */
   selectedId: string | null;
   balances: Record<string, Balances>;
+  /** Next account index to derive from the recovery phrase. */
+  nextAccount: number;
   loaded: boolean;
   error?: string;
 };
 
-const CARDS_KEY = "solana_swipe_cards_v1";
-const cardsStore = createStore<CardsState>({ cards: [], defaultId: null, selectedId: null, balances: {}, loaded: false });
+// v2: wallets now come from onboarding (recovery phrase / import), not an auto-made key.
+const CARDS_KEY = "solana_swipe_cards_v2";
+const EMPTY: CardsState = { cards: [], defaultId: null, selectedId: null, balances: {}, nextAccount: 0, loaded: false };
+const cardsStore = createStore<CardsState>(EMPTY);
 export const useCards = () => useStore(cardsStore);
 export const getCardsState = cardsStore.get;
 
 function persistCards() {
-  const { cards, defaultId } = cardsStore.get();
-  SecureStore.setItemAsync(CARDS_KEY, JSON.stringify({ cards, defaultId })).catch(() => {});
+  const { cards, defaultId, nextAccount } = cardsStore.get();
+  SecureStore.setItemAsync(CARDS_KEY, JSON.stringify({ cards, defaultId, nextAccount })).catch(() => {});
 }
 
 let loading: Promise<void> | null = null;
@@ -109,18 +139,15 @@ export function loadCards() {
     loading = (async () => {
       try {
         const raw = await SecureStore.getItemAsync(CARDS_KEY);
-        let cards: CardMeta[];
-        let defaultId: string | null;
-        if (raw) {
-          ({ cards, defaultId } = JSON.parse(raw));
-        } else {
-          // First run or upgrade from single-wallet: the main wallet becomes "Everyday".
-          const address = await getWalletAddress(MAIN_WALLET_ID);
-          cards = [{ id: MAIN_WALLET_ID, name: "Everyday", address, createdAt: Date.now() }];
-          defaultId = MAIN_WALLET_ID;
-        }
-        cardsStore.set((s) => ({ ...s, cards, defaultId, selectedId: s.selectedId ?? defaultId, loaded: true }));
-        persistCards();
+        const saved = raw ? JSON.parse(raw) : { cards: [], defaultId: null, nextAccount: 0 };
+        cardsStore.set((s) => ({
+          ...s,
+          cards: saved.cards ?? [],
+          defaultId: saved.defaultId ?? null,
+          nextAccount: saved.nextAccount ?? 0,
+          selectedId: s.selectedId ?? saved.defaultId ?? null,
+          loaded: true,
+        }));
         refreshBalances();
       } catch (e: any) {
         loading = null;
@@ -131,14 +158,82 @@ export function loadCards() {
   return loading;
 }
 
-export async function createCard(name: string, prepared?: PreparedWallet): Promise<CardMeta> {
-  await loadCards();
-  const { id, address } = await createWallet(prepared);
-  const card: CardMeta = { id, name: name.trim() || "New card", address, createdAt: Date.now() };
-  cardsStore.set((s) => ({ ...s, cards: [...s.cards, card], defaultId: s.defaultId ?? id, selectedId: id }));
+function addCard(card: CardMeta, extra: Partial<CardsState> = {}) {
+  cardsStore.set((s) => ({ ...s, ...extra, cards: [...s.cards, card], defaultId: s.defaultId ?? card.id, selectedId: card.id }));
   persistCards();
   refreshBalances();
   return card;
+}
+
+/** Onboarding, new wallet: store the phrase and make card #0 ("Everyday") from it. */
+export async function createAccountFromPhrase(phrase: string, cardName = "Everyday"): Promise<CardMeta> {
+  await loadCards();
+  const seed = await seedFromPhrase(phrase, 0);
+  const { id, address } = await saveWalletSeed(seed);
+  await saveRecoveryPhrase(normalisePhrase(phrase));
+  return addCard({ id, name: cardName, address, createdAt: Date.now(), source: "phrase", accountIndex: 0 }, { nextAccount: 1 });
+}
+
+/**
+ * Import a recovery phrase from another wallet. During onboarding (no phrase on this phone yet)
+ * it becomes this phone's phrase, so new cards derive from it; afterwards it's a standalone card.
+ */
+export async function importPhrase(phrase: string, cardName: string): Promise<CardMeta> {
+  await loadCards();
+  const hasPhrase = !!(await getRecoveryPhrase());
+  const seed = await seedFromPhrase(phrase, 0);
+  const address = await addressFromSeed(seed);
+  if (cardsStore.get().cards.some((c) => c.address === address)) throw new Error("That wallet is already on this phone.");
+  const { id } = await saveWalletSeed(seed);
+  if (!hasPhrase) {
+    await saveRecoveryPhrase(normalisePhrase(phrase));
+    return addCard({ id, name: cardName, address, createdAt: Date.now(), source: "phrase", accountIndex: 0 }, { nextAccount: 1 });
+  }
+  return addCard({ id, name: cardName, address, createdAt: Date.now(), source: "imported" });
+}
+
+/** Import a private key exported from another wallet (base58 or JSON keypair). */
+export async function importPrivateKey(input: string, cardName: string): Promise<CardMeta> {
+  await loadCards();
+  const { seed, publicKey } = parsePrivateKey(input);
+  const address = await addressFromSeed(seed);
+  if (publicKey) {
+    const embedded = getBase58Decoder().decode(publicKey);
+    if (embedded !== address) throw new Error("That key doesn't match its own public key. Check you copied all of it.");
+  }
+  if (cardsStore.get().cards.some((c) => c.address === address)) throw new Error("That wallet is already on this phone.");
+  const { id } = await saveWalletSeed(seed);
+  return addCard({ id, name: cardName, address, createdAt: Date.now(), source: "imported" });
+}
+
+/** The wallet the next "Add card" will create: the phrase's next account, or a fresh key. */
+export async function prepareNextCard(): Promise<PreparedWallet & { accountIndex?: number }> {
+  await loadCards();
+  const phrase = await getRecoveryPhrase();
+  if (!phrase) return prepareWallet();
+  const accountIndex = cardsStore.get().nextAccount;
+  const seed = await seedFromPhrase(phrase, accountIndex);
+  return { ...prepareFromSeed(seed, await addressFromSeed(seed)), accountIndex };
+}
+
+export async function createCard(name: string, prepared?: PreparedWallet & { accountIndex?: number }): Promise<CardMeta> {
+  await loadCards();
+  const p = prepared ?? (await prepareNextCard());
+  const { id, address } = await createWallet(p);
+  const fromPhrase = p.accountIndex !== undefined;
+  return addCard(
+    { id, name: name.trim() || "New card", address, createdAt: Date.now(), source: fromPhrase ? "phrase" : "imported", accountIndex: p.accountIndex },
+    fromPhrase ? { nextAccount: Math.max(cardsStore.get().nextAccount, p.accountIndex! + 1) } : {},
+  );
+}
+
+/** Remove every wallet and the recovery phrase from this phone (back to onboarding). */
+export async function eraseAllWallets() {
+  for (const c of cardsStore.get().cards) await deleteWallet(c.id);
+  await saveRecoveryPhrase(null);
+  await SecureStore.deleteItemAsync(CARDS_KEY).catch(() => {});
+  activityStore.set([]);
+  cardsStore.set({ ...EMPTY, loaded: true });
 }
 
 export function renameCard(id: string, name: string) {
