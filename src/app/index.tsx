@@ -99,14 +99,14 @@ export default function Home() {
           <Button title="Pay" icon="↗" onPress={() => router.push("/pay")} style={{ minHeight: 72 }} />
           <View style={{ flexDirection: "row", gap: 12 }}>
             <Button
-              title="Request"
+              title="Receive"
               icon="↙"
               variant="secondary"
               onPress={() => router.push("/request")}
               style={{ flex: 1, minHeight: 72 }}
             />
             <Button
-              title="Terminal"
+              title="Merchant"
               icon="▣"
               variant="secondary"
               onPress={() => router.push("/terminal")}
@@ -120,7 +120,7 @@ export default function Home() {
           {activity.length === 0 ? (
             <Card>
               <Text style={{ color: colors.muted, fontSize: 15 }}>
-                Nothing yet. Request or pay to see it here.
+                Nothing yet. Receive or pay to see it here.
               </Text>
             </Card>
           ) : (

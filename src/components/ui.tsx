@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -52,7 +53,7 @@ export function Screen({ children, scroll = true, topInset, footer }: ScreenProp
   const insets = useSafeAreaInsets();
   const pad = { paddingTop: topInset ? insets.top + 12 : 8 };
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
       {scroll ? (
         <ScrollView
           contentContainerStyle={[styles.screen, pad]}
@@ -66,7 +67,7 @@ export function Screen({ children, scroll = true, topInset, footer }: ScreenProp
       {footer ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>{footer}</View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
